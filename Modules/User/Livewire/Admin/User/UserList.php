@@ -70,6 +70,18 @@ class UserList extends Component
                 $this->searchPanel = 'show';
                 return $query->where('email', 'LIKE', "%{$this->search['email']}%");
             })
+            ->when(isset($this->search['national_code']) && trim($this->search['national_code']) !== '', function ($query) {
+                $this->searchPanel = 'show';
+                $nationalCode = convert2english(trim($this->search['national_code']));
+
+                return $query->where(function ($q) use ($nationalCode) {
+                    $q->where('national_code', 'LIKE', "%{$nationalCode}%")
+                        ->orWhereHas('metas', function ($metaQuery) use ($nationalCode) {
+                            $metaQuery->where('meta_key', UserMetaEnum::NATIONAL_CODE)
+                                ->where('meta_value', 'LIKE', "%{$nationalCode}%");
+                        });
+                });
+            })
             ->when(isset($this->search['first_name']) && !empty($this->search['first_name']), function ($query) {
                 $this->searchPanel = 'show';
                 return $query->whereHas('metas', function ($q) {

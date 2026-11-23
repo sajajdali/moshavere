@@ -80,6 +80,13 @@
                                             </div>
                                         </div>
                                         <div class="row mb-4">
+                                            <label for="national_code" class="col-md-2 form-label">کد ملی</label>
+                                            <div class="col-md-10">
+                                                <input class="form-control" id="national_code" wire:model="search.national_code"
+                                                    placeholder="کد ملی کاربر مورد نظر" type="text" inputmode="numeric">
+                                            </div>
+                                        </div>
+                                        <div class="row mb-4">
                                             <label for="first_name" class="col-md-2 form-label">نام</label>
                                             <div class="col-md-10">
                                                 <input class="form-control" id="first_name" wire:model="search.first_name"

@@ -14,6 +14,7 @@ class FeedbackFormCreate extends Component
 {
     public array $form = [
         'title' => '',
+        'description' => '',
         'doctor_id' => '',
         'service_id' => '',
         'place_id' => '',
@@ -21,6 +22,11 @@ class FeedbackFormCreate extends Component
     ];
 
     public array $questions = [];
+
+    public function boot(): void
+    {
+        $this->authorize('SUPER_ADMIN');
+    }
 
     public function mount()
     {
@@ -82,6 +88,7 @@ class FeedbackFormCreate extends Component
     {
         $this->validate([
             'form.title' => 'required|string|max:255',
+            'form.description' => 'nullable|string|max:10000',
             'form.doctor_id' => 'nullable|exists:users,id',
             'form.service_id' => 'nullable|exists:services,id',
             'form.place_id' => 'nullable|exists:places,id',
@@ -106,6 +113,7 @@ class FeedbackFormCreate extends Component
         DB::transaction(function () {
             $feedbackForm = FeedbackForm::create([
                 'title' => $this->form['title'],
+                'description' => ($this->form['description'] ?? '') === '' ? null : $this->form['description'],
                 'doctor_id' => $this->form['doctor_id'] ?: null,
                 'service_id' => $this->form['service_id'] ?: null,
                 'place_id' => $this->form['place_id'] ?: null,

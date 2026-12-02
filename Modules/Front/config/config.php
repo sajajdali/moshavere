@@ -22,7 +22,7 @@ $menu = [
                 'children' => [
                     [
                         'title' => 'فرم های نظرسنجی',
-                        'gate' => 'appointment_user.feedBack',
+                        'gate' => 'SUPER_ADMIN',
                         'policy_class' => null,
                         'icon' => 'fa fa-list',
                         'route' => 'admin.appointment.feedback.forms',

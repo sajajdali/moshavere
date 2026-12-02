@@ -3,6 +3,7 @@
 .fb-card { background: #fff; border: 1px solid var(--c-line); border-radius: 20px; padding: 22px 18px; }
 .fb-card h1 { margin: 0 0 6px; font-size: clamp(20px, 5vw, 26px); font-weight: 800; }
 .fb-sub { margin: 0 0 20px; font-size: 13px; color: var(--c-muted); line-height: 1.9; }
+.fb-description { margin: 0 0 24px; font-size: 14px; line-height: 2; white-space: pre-wrap; overflow-wrap: anywhere; }
 .fb-center { text-align: center; padding: 32px 18px; }
 .fb-center p { margin: 0 0 20px; font-size: 14px; color: var(--c-muted); line-height: 2; }
 .fb-icon { width: 60px; height: 60px; border-radius: 50%; margin: 0 auto 14px; display: grid; place-items: center; font-size: 28px; font-weight: 800; background: var(--c-gold-soft); color: var(--c-gold); }

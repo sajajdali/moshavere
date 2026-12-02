@@ -169,6 +169,8 @@ export default function Feedback() {
             .filter(Boolean).join(' · ')}
         </p>
 
+        {form.description && <p className="fb-description">{form.description}</p>}
+
         {form.questions.map((q) => (
           <Question key={q.id} q={q} value={answers[q.id]} onChange={change} error={errors[q.id]} />
         ))}

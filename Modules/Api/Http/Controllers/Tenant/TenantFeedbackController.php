@@ -50,6 +50,7 @@ class TenantFeedbackController extends Controller
             ],
             'form' => $answered || ! $form ? null : [
                 'title' => $form->title,
+                'description' => $form->description,
                 'questions' => $form->questions->map(fn (FeedbackFormQuestion $q) => [
                     'id' => $q->id,
                     'title' => $q->title,

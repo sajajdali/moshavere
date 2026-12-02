@@ -10,6 +10,11 @@ class FeedbackFormList extends Component
 {
     use WithPagination;
 
+    public function boot(): void
+    {
+        $this->authorize('SUPER_ADMIN');
+    }
+
     public function toggleActive(int $id)
     {
         $form = FeedbackForm::findOrFail($id);

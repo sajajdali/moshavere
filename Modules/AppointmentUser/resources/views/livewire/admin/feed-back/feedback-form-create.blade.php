@@ -22,6 +22,15 @@
                     @error('form.title') <div class="invalid-feedback d-block">{{ $message }}</div> @enderror
                 </div>
             </div>
+            <div class="row mb-4">
+                <label class="col-md-2 form-label" for="feedback-description">توضیحات نظرسنجی</label>
+                <div class="col-md-10">
+                    <textarea id="feedback-description" rows="4" maxlength="10000" wire:model="form.description"
+                        class="form-control @error('form.description') is-invalid @enderror"
+                        placeholder="توضیحات یا راهنمای تکمیل فرم نظرسنجی (اختیاری)"></textarea>
+                    @error('form.description') <div class="invalid-feedback d-block">{{ $message }}</div> @enderror
+                </div>
+            </div>
             @if ($doctors->count() > 1)
                 <div class="row mb-4">
                     <label class="col-md-2 form-label">پزشک</label>

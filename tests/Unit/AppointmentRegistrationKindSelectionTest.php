@@ -9,6 +9,19 @@ use Modules\AppointmentUser\Livewire\Admin\AddAppointment\Modal\SpecificDayAppoi
 
 class AppointmentRegistrationKindSelectionTest extends TestCase
 {
+    public function test_manual_time_bindings_exist_on_first_open_and_after_dismissal(): void
+    {
+        $modal = new SpecificDayAppointmentRegistrationModal();
+        $this->assertSame(['from' => '', 'until' => ''], $modal->form['time']);
+
+        $modal->setTime('12:00', '13:00');
+        $this->assertSame(['from' => '12:00', 'until' => '13:00'], $modal->form['time']);
+
+        $modal->dismisModal();
+        $this->assertSame(['from' => '', 'until' => ''], $modal->form['time']);
+        $this->assertSame(1, $modal->step);
+    }
+
     public function test_it_normalizes_persian_and_arabic_mobile_digits(): void
     {
         $this->assertSame(

@@ -24,6 +24,7 @@ use Modules\AppointmentSetting\app\Models\AppointmentSetting;
 class SpecificDayAppointmentRegistrationModal extends Component
 {
     public array $form = [
+        "time" => ['from' => '', 'until' => ''],
         "number" => null,
         "document" => null,
         "first_name" => null,
@@ -103,6 +104,7 @@ class SpecificDayAppointmentRegistrationModal extends Component
     private function defaultForm(): array
     {
         return [
+            'time' => ['from' => '', 'until' => ''],
             'number' => null,
             'document' => null,
             'document_number' => null,
@@ -129,11 +131,6 @@ class SpecificDayAppointmentRegistrationModal extends Component
         if (isset($this->fetchData['user'])) {
             unset($this->fetchData['user']);
         }
-        if (isset($this->form['time']['from'])) {
-            unset($this->form['time']['from']);
-            unset($this->form['time']['until']);
-        }
-
         $this->step = 1;
     }
     public function privousStep()

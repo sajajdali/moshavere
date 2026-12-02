@@ -963,6 +963,8 @@ class AppointmentUserService
         // check if selected time exists in setting
         if (
             ! $isFromAdminPanell &&
+            // Admins may enter a manual time outside the published attendance schedule.
+            $appointmentData->appointmentVia !== AppointmentVia::BY_ADMIN &&
             $appointmentData->kind == AppointmentUserKindEnum::IN_PERSION &&
             $appointmentSetting->timeIsOutOfrange($appointmentData->timestamp)
         ) {

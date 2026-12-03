@@ -84,6 +84,11 @@
             $lag = $mSent && $answeredAt ? \Carbon\Carbon::parse($mSent->created_at)->diffForHumans(\Carbon\Carbon::parse($answeredAt), true) : null;
         @endphp
         <style>
+            .fb-modal { --fb-modal-margin: .5rem; }
+            .fb-modal .modal-content { max-height: calc(100vh - 2 * var(--fb-modal-margin)); max-height: calc(100dvh - 2 * var(--fb-modal-margin)); overflow: hidden; }
+            .fb-modal .modal-body { min-height: 0; overflow-y: auto !important; overscroll-behavior-y: contain; }
+            .fb-modal .modal-header, .fb-modal .modal-footer { flex-shrink: 0; }
+            @media (min-width: 576px) { .fb-modal { --fb-modal-margin: 1.75rem; } }
             .fb-modal .fb-meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-bottom: 18px; }
             .fb-modal .fb-meta > div { background: #f7f9fc; border: 1px solid #e6ebf3; border-radius: 10px; padding: 10px 12px; }
             .fb-modal .fb-meta small { display: block; color: #7b8aa0; font-size: 11px; margin-bottom: 3px; }

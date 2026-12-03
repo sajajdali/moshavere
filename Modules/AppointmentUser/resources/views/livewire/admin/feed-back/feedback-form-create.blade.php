@@ -1,7 +1,7 @@
 <div>
     <div class="page-header">
         <div>
-            <h1 class="page-title">ایجاد فرم نظرسنجی</h1>
+            <h1 class="page-title">{{ $formId ? 'ویرایش فرم نظرسنجی' : 'ایجاد فرم نظرسنجی' }}</h1>
         </div>
         <div class="ms-auto pageheader-btn">
             <a href="{{ route('admin.appointment.feedback.forms') }}" class="btn btn-secondary">بازگشت به فرم های نظرسنجی</a>
@@ -31,7 +31,7 @@
                     @error('form.description') <div class="invalid-feedback d-block">{{ $message }}</div> @enderror
                 </div>
             </div>
-            @if ($doctors->count() > 1)
+            @if ($formId || $doctors->count() > 1)
                 <div class="row mb-4">
                     <label class="col-md-2 form-label">پزشک</label>
                     <div class="col-md-10">
@@ -49,7 +49,7 @@
                     </div>
                 </div>
             @endif
-            @if ($services->count() > 1)
+            @if ($formId || $services->count() > 1)
                 <div class="row mb-4">
                     <label class="col-md-2 form-label">بخش</label>
                     <div class="col-md-10">
@@ -62,7 +62,7 @@
                     </div>
                 </div>
             @endif
-            @if ($places->count() > 1)
+            @if ($formId || $places->count() > 1)
                 <div class="row mb-4">
                     <label class="col-md-2 form-label">مطب</label>
                     <div class="col-md-10">
@@ -83,6 +83,11 @@
     </div>
 
     <div class="card custom-card">
+        @if ($hasAnswers)
+            <div class="alert alert-info m-3">این فرم پاسخ ثبت‌شده دارد. عنوان، توضیحات و تنظیمات قابل ویرایش هستند؛ برای حفظ پاسخ‌ها، سوالات قابل تغییر نیستند.</div>
+        @endif
+        @error('questions') <div class="alert alert-danger m-3">{{ $message }}</div> @enderror
+        <fieldset @disabled($hasAnswers)>
         <div class="card-header d-flex justify-content-between border-bottom">
             <h3 class="card-title">سوالات</h3>
             <button type="button" class="btn btn-primary" wire:click="addQuestion">
@@ -90,7 +95,6 @@
             </button>
         </div>
         <div class="card-body">
-            @error('questions') <div class="alert alert-danger">{{ $message }}</div> @enderror
             @foreach ($questions as $i => $question)
                 <div class="border p-3 mb-3" style="border-radius: 10px;" wire:key="question-{{ $i }}">
                     <div class="d-flex justify-content-between mb-3">
@@ -133,8 +137,9 @@
                 </div>
             @endforeach
         </div>
+        </fieldset>
         <div class="card-footer text-end">
-            <button type="button" class="btn btn-success" wire:click="save" wire:loading.attr="disabled">ذخیره فرم نظرسنجی</button>
+            <button type="button" class="btn btn-success" wire:click="save" wire:loading.attr="disabled">{{ $formId ? 'ذخیره تغییرات' : 'ذخیره فرم نظرسنجی' }}</button>
         </div>
     </div>
 </div>

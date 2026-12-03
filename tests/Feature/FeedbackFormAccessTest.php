@@ -49,7 +49,7 @@ class FeedbackFormAccessTest extends TestCase
 
     public function test_direct_form_routes_require_manager_permission(): void
     {
-        foreach (['admin.appointment.feedback.forms', 'admin.appointment.feedback.create'] as $name) {
+        foreach (['admin.appointment.feedback.forms', 'admin.appointment.feedback.create', 'admin.appointment.feedback.edit'] as $name) {
             $route = app('router')->getRoutes()->getByName($name);
             $this->assertNotNull($route);
             $this->assertContains('can:SUPER_ADMIN', $route->gatherMiddleware());

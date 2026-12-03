@@ -169,7 +169,15 @@ export default function Feedback() {
             .filter(Boolean).join(' · ')}
         </p>
 
-        {form.description && <p className="fb-description">{form.description}</p>}
+        {form.description?.trim() && (
+          <section className="fb-description" aria-labelledby="fb-description-title">
+            <h2 id="fb-description-title">
+              <span className="fb-description-icon" aria-hidden="true">i</span>
+              توضیحات
+            </h2>
+            <p>{form.description}</p>
+          </section>
+        )}
 
         {form.questions.map((q) => (
           <Question key={q.id} q={q} value={answers[q.id]} onChange={change} error={errors[q.id]} />

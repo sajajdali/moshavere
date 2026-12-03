@@ -3,7 +3,10 @@
 .fb-card { background: #fff; border: 1px solid var(--c-line); border-radius: 20px; padding: 22px 18px; }
 .fb-card h1 { margin: 0 0 6px; font-size: clamp(20px, 5vw, 26px); font-weight: 800; }
 .fb-sub { margin: 0 0 20px; font-size: 13px; color: var(--c-muted); line-height: 1.9; }
-.fb-description { margin: 0 0 24px; font-size: 14px; line-height: 2; white-space: pre-wrap; overflow-wrap: anywhere; }
+.fb-description { margin: 0 0 28px; padding: 18px; border: 1px solid var(--c-line-2); border-inline-start: 4px solid var(--c-brand); border-radius: 14px; background: var(--c-brand-soft); }
+.fb-description h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 14px; font-weight: 800; line-height: 1.8; color: var(--c-brand); }
+.fb-description-icon { display: inline-grid; place-items: center; flex-shrink: 0; width: 22px; height: 22px; border: 1.5px solid currentColor; border-radius: 50%; font-family: Georgia, serif; font-size: 15px; font-weight: 700; line-height: 1; }
+.fb-description p { margin: 0; font-size: 14px; line-height: 2.1; color: var(--c-ink-2); white-space: pre-wrap; overflow-wrap: anywhere; }
 .fb-center { text-align: center; padding: 32px 18px; }
 .fb-center p { margin: 0 0 20px; font-size: 14px; color: var(--c-muted); line-height: 2; }
 .fb-icon { width: 60px; height: 60px; border-radius: 50%; margin: 0 auto 14px; display: grid; place-items: center; font-size: 28px; font-weight: 800; background: var(--c-gold-soft); color: var(--c-gold); }

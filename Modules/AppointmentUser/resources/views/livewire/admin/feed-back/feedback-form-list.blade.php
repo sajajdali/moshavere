@@ -51,6 +51,7 @@
                                 </td>
                                 <td>{{ verta($form->created_at)->format('Y/m/d H:i') }}</td>
                                 <td>
+                                    <a href="{{ route('admin.appointment.feedback.edit', ['formId' => $form->id]) }}" class="btn btn-sm btn-primary">ویرایش</a>
                                     <button type="button" class="btn btn-sm btn-danger"
                                         wire:click="deleteForm({{ $form->id }})"
                                         wire:confirm="این فرم نظرسنجی حذف شود؟">حذف</button>

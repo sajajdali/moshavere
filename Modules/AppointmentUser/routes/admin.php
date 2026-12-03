@@ -35,6 +35,7 @@ Route::group([], function () {
     Route::get('appointment/feedback/forms', FeedbackFormList::class)->name('appointment.feedback.forms')->middleware('can:SUPER_ADMIN');
     Route::get('appointment/feedback/answers', FeedbackAnswerList::class)->name('appointment.feedback.answers')->middleware('can:appointment_user.feedBack');
     Route::get('appointment/feedback/create', FeedbackFormCreate::class)->name('appointment.feedback.create')->middleware('can:SUPER_ADMIN');
+    Route::get('appointment/feedback/{formId}/edit', FeedbackFormCreate::class)->whereNumber('formId')->name('appointment.feedback.edit')->middleware('can:SUPER_ADMIN');
     Route::get('appointment_user/Online/message/detail/{onlineAppId}', MessageDetail::class)->name('appointment_user.message.detail');
     Route::get('appointment/add/specificday/{serviceId}/{placeId}/{appId}/{date}', SpecificDayAvailableAppointment::class)->name('appointment.add.specificday');
     Route::get('appointment/add/{doctorId}/{sectionId}/{placeId}', ListOfAvailableDay::class)->name('appointment.add.setTime');

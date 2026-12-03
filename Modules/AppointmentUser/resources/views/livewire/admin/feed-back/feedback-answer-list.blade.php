@@ -82,6 +82,7 @@
             $mSent = $modal['link'];
             $answeredAt = $modal['answered_at'];
             $lag = $mSent && $answeredAt ? \Carbon\Carbon::parse($mSent->created_at)->diffForHumans(\Carbon\Carbon::parse($answeredAt), true) : null;
+            $editing = $originalAnswers !== [];
         @endphp
         <style>
             .fb-modal { --fb-modal-margin: .5rem; }
@@ -110,7 +111,7 @@
         <div class="modal fade show d-block fb-modal" tabindex="-1" role="dialog" aria-modal="true"
             style="background: rgba(15, 23, 42, .55); overflow-y: auto;" wire:click.self="close">
             <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable" role="document">
-                <div class="modal-content">
+                <form class="modal-content" wire:submit="saveAnswers">
                     <div class="modal-header">
                         <h5 class="modal-title">
                             <i class="fa fa-comments-o me-1"></i>
@@ -120,6 +121,12 @@
                     </div>
 
                     <div class="modal-body">
+                        @if ($answersSaved)
+                            <div class="alert alert-success" role="status">تغییرات پاسخ‌ها ذخیره شد.</div>
+                        @endif
+                        @error('answers')
+                            <div class="alert alert-danger" role="alert">{{ $message }}</div>
+                        @enderror
                         <div class="fb-time">
                             <div class="sent">
                                 <i class="fa fa-paper-plane fa-lg"></i>
@@ -145,22 +152,55 @@
                             <div><small>کد پیگیری</small><strong>{{ $mApp?->tracking_code ?? '-' }}</strong></div>
                         </div>
 
-                        @foreach ($modal['rows'] as $i => $row)
+                        @foreach ($modal['rows'] as $row)
                             @php
                                 $q = $row['question'];
                                 $a = $row['answer'];
                                 $text = $a ? \Modules\AppointmentUser\Livewire\Admin\FeedBack\FeedbackAnswerList::formatAnswer($a) : '';
+                                $field = $a ? 'draftAnswers.' . $a->id : null;
+                                $labelId = 'fb-question-' . $loop->iteration;
                             @endphp
                             <div class="fb-qa">
-                                <div class="q">{{ $loop->iteration }}. {{ $q?->title ?? 'سوال حذف شده' }}</div>
-                                @if ($a && $q?->type === 'rating')
+                                <div class="q" id="{{ $labelId }}">{{ $loop->iteration }}. {{ $q?->title ?? 'سوال حذف شده' }}</div>
+                                @if ($editing && $a && array_key_exists($a->id, $originalAnswers))
+                                    @switch($q->type)
+                                        @case('checkbox')
+                                            <div role="group" aria-labelledby="{{ $labelId }}">
+                                                @foreach ($q->options ?? [] as $option)
+                                                    <label class="form-check">
+                                                        <input type="checkbox" class="form-check-input" wire:model="{{ $field }}" value="{{ $option }}">
+                                                        <span class="form-check-label">{{ $option }}</span>
+                                                    </label>
+                                                @endforeach
+                                            </div>
+                                            @break
+                                        @case('rating')
+                                        @case('select')
+                                        @case('radio')
+                                            <select class="form-select" wire:model="{{ $field }}" aria-labelledby="{{ $labelId }}">
+                                                <option value="">انتخاب کنید</option>
+                                                @foreach ($q->type === 'rating' ? range(1, 5) : ($q->options ?? []) as $option)
+                                                    <option value="{{ $option }}">{{ $option }}</option>
+                                                @endforeach
+                                            </select>
+                                            @break
+                                        @case('textarea')
+                                            <textarea class="form-control" rows="3" maxlength="2000" wire:model="{{ $field }}" aria-labelledby="{{ $labelId }}"></textarea>
+                                            @break
+                                        @default
+                                            <input type="text" class="form-control" maxlength="255" wire:model="{{ $field }}" aria-labelledby="{{ $labelId }}">
+                                    @endswitch
+                                    @error($field)
+                                        <div class="text-danger mt-1" role="alert">{{ $message }}</div>
+                                    @enderror
+                                @elseif ($a?->answer !== null && $a->answer !== '' && $q?->type === 'rating')
                                     <div class="fb-stars" aria-label="{{ $a->answer }} از ۵">
                                         @for ($s = 1; $s <= 5; $s++)
                                             <span class="{{ $s <= (int) $a->answer ? '' : 'off' }}">★</span>
                                         @endfor
                                         <small class="text-muted ms-2">{{ $a->answer }} از ۵</small>
                                     </div>
-                                @elseif ($a && $q?->type === 'checkbox')
+                                @elseif ($text !== '' && $q?->type === 'checkbox')
                                     <div class="a badges">
                                         @foreach ((array) json_decode((string) $a->answer, true) as $opt)
                                             <span class="badge bg-primary me-1">{{ $opt }}</span>
@@ -174,9 +214,19 @@
                     </div>
 
                     <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary" wire:click="close">بستن</button>
+                        @if ($editing)
+                            <button type="submit" class="btn btn-primary" wire:loading.attr="disabled" wire:target="saveAnswers">ذخیره تغییرات</button>
+                            <button type="button" class="btn btn-secondary" wire:click="cancelEdit" wire:loading.attr="disabled" wire:target="saveAnswers">لغو ویرایش</button>
+                        @else
+                            @can('SUPER_ADMIN')
+                                @if ($modal['rows']->contains(fn ($row) => $row['question'] && $row['answer']))
+                                    <button type="button" class="btn btn-primary" wire:click="editAnswers" wire:loading.attr="disabled" wire:target="editAnswers">ویرایش پاسخ‌ها</button>
+                                @endif
+                            @endcan
+                            <button type="button" class="btn btn-secondary" wire:click="close">بستن</button>
+                        @endif
                     </div>
-                </div>
+                </form>
             </div>
         </div>
     @endif

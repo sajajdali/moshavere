@@ -76,6 +76,7 @@ use Verta;
  */
 class User extends Authenticatable
 {
+    use \App\Traits\HasMedia;
     use HasRoles, Notifiable, HasFactory, HasApiTokens, UserAttributeTrait, UserRelationTrait;
 
     public function consultationPractitioner()

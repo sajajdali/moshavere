@@ -1,0 +1,41 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Patient media compression browser check</title>
+<pre id="result">Running</pre>
+<script src="../../public/default/admin/plugins/compressorjs/compressor.min.js"></script>
+<script src="../../public/default/admin/js/patient-media-upload.js"></script>
+<script>
+    (async function () {
+        const output = document.getElementById('result');
+        try {
+            const state = window.patientMediaUpload();
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 1024;
+            const context = canvas.getContext('2d');
+            const pixels = context.createImageData(1024, 1024);
+            let seed = 12345;
+            for (let index = 0; index < pixels.data.length; index += 4) {
+                for (let channel = 0; channel < 3; channel++) {
+                    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+                    pixels.data[index + channel] = seed >>> 24;
+                }
+                pixels.data[index + 3] = 255;
+            }
+            context.putImageData(pixels, 0, 0);
+            const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+            const original = new File([blob], 'scan.png', { type: blob.type });
+            if (original.size <= 1024 * 1024) throw new Error('Fixture must exceed 1 MB');
+            const compressed = await state.compressImage(original);
+            if (compressed.size >= original.size) throw new Error('Image did not shrink');
+            if (compressed.type !== 'image/webp' || compressed.name !== 'scan.webp') throw new Error('Output format mismatch');
+            const bitmap = await createImageBitmap(compressed);
+            if (bitmap.width !== 1024 || bitmap.height !== 1024) throw new Error('Dimensions changed unexpectedly');
+            bitmap.close();
+            const small = new File([new Uint8Array(100)], 'small.jpg', { type: 'image/jpeg' });
+            if (await state.compressImage(small) !== small) throw new Error('Small file was modified');
+            output.textContent = 'PASS: actual browser compression ' + original.size + ' -> ' + compressed.size + ' bytes; valid preview image; small files unchanged';
+        } catch (error) {
+            output.textContent = 'FAIL: ' + error.message;
+        }
+    })();
+</script>

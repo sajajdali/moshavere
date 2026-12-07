@@ -5,12 +5,7 @@
             <h1 class="page-title">داشبورد مالی</h1>
         </div>
         <div class="ms-auto pageheader-btn d-flex gap-2 flex-wrap">
-            @if ($canCreate)
-                <button type="button" class="btn btn-primary" wire:click="$dispatch('finance-open-form')">
-                    <i class="fa fa-plus me-1" aria-hidden="true"></i> ثبت پرداخت دستی
-                </button>
-            @endif
-            <a href="{{ route('admin.finance.payments') }}" class="btn btn-secondary"><i class="fa fa-list me-1" aria-hidden="true"></i> همه پرداخت ها</a>
+            <a href="{{ route('admin.finance.worksheet') }}" class="btn btn-secondary">کاربرگ مالی</a>
             <a href="{{ route('admin.finance.patients') }}" class="btn btn-secondary"><i class="fa fa-users me-1" aria-hidden="true"></i> گزارش مراجعین</a>
         </div>
     </div>
@@ -30,8 +25,8 @@
             </div>
             <div class="col-lg-6">
                 <div class="fin-card">
-                    <div class="fin-card-head"><h3 class="fin-card-title"><i class="fa fa-tags"></i> به تفکیک دلیل پرداخت</h3></div>
-                    <div class="fin-card-body">@include('finance::components.bars', ['items' => $summary['byPurpose'], 'color' => 'green'])</div>
+                    <div class="fin-card-head"><h3 class="fin-card-title"><i class="fa fa-file-text"></i> به تفکیک منبع ثبت</h3></div>
+                    <div class="fin-card-body">@include('finance::components.bars', ['items' => $summary['bySource'], 'color' => 'green'])</div>
                 </div>
             </div>
         </div>
@@ -44,7 +39,7 @@
                 @else
                     <div class="fin-days" dir="ltr">
                         @foreach ($summary['byDay'] as $day)
-                            <div class="fin-day" title="{{ verta($day->day)->format('Y/m/d') }} : {{ number_format($day->total) }} تومان ({{ $day->count }} پرداخت)">
+                            <div class="fin-day" title="{{ verta($day->day)->format('Y/m/d') }} : {{ \App\Support\Toman::format($day->total) }} تومان ({{ $day->count }} پرداخت)">
                                 <div class="fin-day-bar" style="height: {{ max(2, round(max(0, $day->total) / $maxDay * 100)) }}%"></div>
                                 <span class="fin-day-label">{{ verta($day->day)->format('m/d') }}</span>
                             </div>
@@ -76,9 +71,9 @@
                                 <tbody>
                                     @foreach ($summary['topPatients'] as $patient)
                                         <tr>
-                                            <td><a class="fin-link" href="{{ route('admin.finance.patient', $patient->user_id) }}">{{ $patient->name }}</a></td>
+                                            <td>@if ($patient->user_id)<a class="fin-link" href="{{ route('admin.finance.patient', $patient->user_id) }}">{{ $patient->name }}</a>@else {{ $patient->name }} @endif</td>
                                             <td class="text-center">{{ $patient->count }}</td>
-                                            <td class="text-end fin-amount">{{ number_format($patient->total) }}</td>
+                                            <td class="text-end fin-amount">{{ \App\Support\Toman::format($patient->total) }}</td>
                                         </tr>
                                     @endforeach
                                 </tbody>
@@ -90,7 +85,4 @@
         </div>
     </div>
 
-    @if ($canCreate)
-        @livewire(\Modules\Finance\Livewire\PaymentForm::class)
-    @endif
 </div>

@@ -76,8 +76,7 @@ class PatientFinance extends Component
             'allTime' => $allTime['totals'],
             'options' => $this->filterOptions(),
             'appointmentsCount' => AppointmentUser::where('user_id', $this->user->id)->count(),
-            'canCreate' => $this->can('finance.create'),
-            'canEdit' => $this->can('finance.edit'),
+            'canEdit' => false,
             'canDelete' => $this->can('finance.delete'),
             'canExport' => $this->can('finance.export'),
         ]);

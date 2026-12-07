@@ -34,6 +34,7 @@ class AppointmentUserList extends Component
         'user_first_name'      => null,
         'user_last_name'       => null,
         'user_mobile'          => null,
+        'patient_query'        => null,
         'appointment_date'     => null,
         'appointment_set_date' => null,
         'appointment_star_date' => null,
@@ -48,6 +49,7 @@ class AppointmentUserList extends Component
         'registration_source'  => null,
     ];
     public array $fetchData = [];
+    public string $patientSearchInput = '';
     public array $setting = [];
     public array $form = [];
     public array $quickTimeEdit = [
@@ -92,13 +94,22 @@ class AppointmentUserList extends Component
         $this->showcollaps = true;
         $this->render();
     }
+
+    public function applyPatientSearch(): void
+    {
+        $this->search['patient_query'] = trim($this->patientSearchInput) ?: null;
+        $this->resetPage();
+    }
+
     public function resetProperties()
     {
+        $this->patientSearchInput = '';
         $this->search = [
             'user_id'              => null,
             'user_first_name'      => null,
             'user_last_name'       => null,
             'user_mobile'          => null,
+            'patient_query'        => null,
             'appointment_date'     => null,
             'appointment_set_date' => null,
             'appointment_star_date' => null,
@@ -119,6 +130,11 @@ class AppointmentUserList extends Component
     {
         $this->resetProperties();
         $this->search['appointment_date'] = Verta::now()->format('Y/m/d');
+    }
+
+    public function updatedSearch(): void
+    {
+        $this->resetPage();
     }
 
     public function openQuickTimeEdit(int $appointmentId): void
@@ -281,6 +297,10 @@ class AppointmentUserList extends Component
                         });
                     });
                 },
+            ],
+            'patient_query' => [
+                'condition' => filled($this->search['patient_query'] ?? null),
+                'callback' => fn ($query) => $query->searchPatient($this->search['patient_query']),
             ],
             'mobile' => [
                 'condition' => $this->search['user_mobile'],
@@ -620,6 +640,7 @@ class AppointmentUserList extends Component
     }
     public function mount()
     {
+        $this->patientSearchInput = (string) ($this->search['patient_query'] ?? '');
         $this->fetchData['appointmentSetter'] = Role::all();
         $this->fetchData['Services'] = Service::all();
         $this->fetchData['doctors'] = User::doctors();

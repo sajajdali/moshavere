@@ -27,7 +27,8 @@
                     <select class="form-select" wire:model.live="filter.source">
                         <option value="">همه</option>
                         <option value="system">سیستمی (تراکنش ها)</option>
-                        <option value="manual">ثبت دستی</option>
+                        <option value="worksheet">کاربرگ مالی</option>
+                        <option value="manual">پرداخت‌های دستی پیشین</option>
                     </select>
                 </div>
             @endif
@@ -76,6 +77,9 @@
             @endif
         </div>
         <div class="mt-3">
+            @if ($dateError = \App\Support\JalaliDate::rangeError($filter['from'] ?? null, $filter['to'] ?? null))
+                <p class="text-danger mb-2" role="alert">{{ $dateError }}</p>
+            @endif
             <button type="button" class="btn btn-light btn-sm" wire:click="resetFilters"><i class="fa fa-times me-1"></i> پاک کردن فیلترها</button>
         </div>
     </div>

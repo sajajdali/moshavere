@@ -23,7 +23,7 @@ class PatientsExport implements FromCollection, WithHeadings, WithMapping, Shoul
 
     public function headings(): array
     {
-        return ['مراجع', 'موبایل', 'تعداد پرداخت', 'پرداخت سیستمی', 'پرداخت دستی', 'بازگشت وجه', 'خالص پرداخت', 'آخرین پرداخت'];
+        return ['مراجع', 'موبایل', 'تعداد پرداخت', 'پرداخت سیستمی (تومان)', 'پرداخت دستی (تومان)', 'کاربرگ مالی (تومان)', 'بازگشت وجه (تومان)', 'خالص پرداخت (تومان)', 'آخرین پرداخت'];
     }
 
     public function map($row): array
@@ -32,11 +32,12 @@ class PatientsExport implements FromCollection, WithHeadings, WithMapping, Shoul
             $row->name,
             $row->mobile,
             (int) $row->payments_count,
-            (int) $row->system_total,
-            (int) $row->manual_total,
-            (int) $row->refund_total,
-            (int) $row->net,
-            $row->last_paid_at ? Verta::parse($row->last_paid_at)->format('Y/m/d H:i') : '',
+            0 + $row->system_total,
+            0 + $row->manual_total,
+            0 + $row->worksheet_total,
+            0 + $row->refund_total,
+            0 + $row->net,
+            $row->last_paid_at ? verta($row->last_paid_at)->format('Y/m/d') : '',
         ];
     }
 }

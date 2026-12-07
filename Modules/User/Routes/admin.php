@@ -16,6 +16,9 @@ Route::get('user/documents/{user}', \Modules\User\Livewire\Admin\User\UserDocume
     ->name('user.document')
     ->can('user.documentte');
 // doctor profile info
+Route::get('user/documents/{user}/media/{media}', \Modules\User\Http\Controllers\PatientMediaController::class)
+    ->name('user.media.show')->can('user.documentte');
+
 Route::get('user/doctor/info/{user}', \Modules\User\Livewire\Admin\User\DoctorInfo\UpdateOrCreate::class)->name('doctor.info')->can('viewAny', \Modules\User\Entities\User::class);
 Route::get('user/doctor/gallery/{user}', \Modules\User\Livewire\Admin\User\DoctorGallery\UpdateOrCreate::class)->name('doctor.gallery')->can('viewAny', \Modules\User\Entities\User::class);
 

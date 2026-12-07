@@ -18,23 +18,16 @@ trait InteractsWithFinanceFilters
     /** 'Y/m/d' (Jalali, Persian digits allowed) => 'Y-m-d' (Gregorian), null when it is not a valid date */
     protected function toGregorian(?string $jalali): ?string
     {
-        $jalali = trim(strtr((string) $jalali, ['۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4', '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9', '-' => '/']));
-        if (! preg_match('#^\d{4}/\d{1,2}/\d{1,2}$#', $jalali)) {
-            return null;
-        }
-        try {
-            return Verta::parse($jalali)->toCarbon()->toDateString();
-        } catch (\Throwable $e) {
-            return null;
-        }
+        return \App\Support\JalaliDate::toGregorian($jalali);
     }
 
     /** the filters of the page, ready for FinanceReportService (Gregorian dates, empty values removed) */
     protected function serviceFilters(array $extra = []): array
     {
         $filters = [
-            'from' => $this->toGregorian($this->filter['from'] ?? null),
-            'to' => $this->toGregorian($this->filter['to'] ?? null),
+            'from' => \App\Support\JalaliDate::toGregorian($this->filter['from'] ?? null),
+            'to' => \App\Support\JalaliDate::toGregorian($this->filter['to'] ?? null),
+            'invalid_range' => \App\Support\JalaliDate::rangeError($this->filter['from'] ?? null, $this->filter['to'] ?? null) !== null,
             'doctor_id' => $this->filter['doctor_id'] ?? null,
             'method' => $this->filter['method'] ?? null,
             'purpose_id' => $this->filter['purpose_id'] ?? null,
@@ -93,11 +86,16 @@ trait InteractsWithFinanceFilters
 
         return $rows->map(function ($row) use ($users, $purposes, $methods) {
             $patient = $users[$row->user_id] ?? null;
-            $row->patient_name = $patient ? ($patient->fullName ?: $patient->mobile) : 'کاربر حذف شده';
-            $row->patient_mobile = $patient?->mobile;
-            $row->doctor_name = $row->doctor_id ? ($users[$row->doctor_id]?->fullName ?: '-') : null;
+            $row->patient_name = $patient ? ($patient->fullName ?: $patient->mobile) : ($row->patient_name ?: 'کاربر حذف شده');
+            $row->patient_mobile = $patient?->mobile ?? $row->patient_phone;
+            $row->doctor_name = $row->doctor_id ? (($users[$row->doctor_id] ?? null)?->fullName ?: '-') : null;
             $row->method_label = $methods[$row->method_key] ?? $row->method_key;
-            $row->purpose_label = $row->purpose_id ? ($purposes[$row->purpose_id] ?? '-') : ($row->source === 'system' ? 'پرداخت سیستمی نوبت' : null);
+            $row->purpose_label = $row->purpose_id ? ($purposes[$row->purpose_id] ?? '-') : match ($row->source) {
+                'system' => 'پرداخت سیستمی نوبت', 'worksheet' => 'کاربرگ مالی', default => null,
+            };
+            $row->source_label = match ($row->source) {
+                'worksheet' => 'کاربرگ مالی', 'system' => 'سیستمی', default => 'ثبت دستی',
+            };
             $row->is_manual = $row->source === 'manual';
             $row->is_refund = $row->kind === 'refund';
             $row->paid_at_carbon = \Illuminate\Support\Carbon::parse($row->paid_at);

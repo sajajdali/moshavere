@@ -20,6 +20,9 @@ class Menu extends Component
             }
             $menu = config($module->getLowerName().'.menu') ?? [];
             if (is_array($menu) && count($menu) > 0) {
+                $menu['children'] = array_values(array_filter($menu['children'] ?? [], fn ($item) =>
+                    ! isset($item['module']) || (\Module::isEnabled($item['module']) && \App\Support\TenantModuleAccess::enabled($item['module']))
+                ));
                 $this->menuItems[] = $menu;
             }
         }
@@ -187,6 +190,7 @@ class Menu extends Component
             'مدیریتمطب' => ['fa-hospital', 'icon-clinic'],
             'بخشها' => ['fa-sitemap', 'icon-sections'],
             'تراکنشها' => ['fa-money-bill-transfer', 'icon-money'],
+            'کاربرگمالی' => ['fa-file-invoice-dollar', 'icon-accounting'],
             'افزودنعضو' => ['fa-user-plus', 'icon-member'],
             'امتیازها' => ['fa-star', 'icon-star'],
             'سطحبندیکاربران' => ['fa-trophy', 'icon-trophy'],

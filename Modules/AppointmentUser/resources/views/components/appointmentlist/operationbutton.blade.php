@@ -1,3 +1,14 @@
+@can('user.documentte')
+    @if ($ap->user)
+        <li>
+            <a href="{{ route('admin.user.document', ['user' => $ap->user->id, 'appointment_user_id' => $ap->id]) }}#media">
+                <i class="fa fa-picture-o text-primary" aria-hidden="true"></i>
+                گالری نوبت
+            </a>
+        </li>
+    @endif
+@endcan
+
 @if ($quickTimeEditEnabled ?? false)
     @can('update', $ap)
         @if (! in_array($ap->status, [

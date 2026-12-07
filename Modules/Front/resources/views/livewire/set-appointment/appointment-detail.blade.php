@@ -223,7 +223,7 @@
                         <p class="font-bold text-sm px-4 text-gray-700 ">
                             <span>
                                 نوبت شما با موفقیت <span class="text-red">رزرو شد</span>.
-                                برای تایید نوبت باید مبلغ {{ number_format($fetchData['stauts']['price']) }} ریال را به
+                                برای تایید نوبت باید مبلغ {{ \App\Support\Toman::format(\App\Support\Toman::fromRials((int) $fetchData['stauts']['price'])) }} تومان را به
                                 صورت
                                 آنلاین پرداخت کنید تا نوبت شما ثبت شود و در صورت عدم
                                 پرداخت نوبت شما حذف خواهد شد.
@@ -286,11 +286,11 @@
                             <span class="ad-wallet-icon"><i class="fa-solid fa-wallet" aria-hidden="true"></i></span>
                             <div>
                                 <span class="ad-wallet-label">موجودی قابل استفاده کیف پول</span>
-                                <strong class="ad-wallet-balance">{{ number_format($wallet['balance']) }} ریال</strong>
+                                <strong class="ad-wallet-balance">{{ \App\Support\Toman::format(\App\Support\Toman::fromRials((int) $wallet['balance'])) }} تومان</strong>
                                 @if ($wallet['sufficient'])
-                                    <p class="ad-wallet-note">مبلغ {{ number_format($wallet['amount']) }} ریال کسر می‌شود · موجودی پس از پرداخت: {{ number_format($wallet['balance_after']) }} ریال</p>
+                                    <p class="ad-wallet-note">مبلغ {{ \App\Support\Toman::format(\App\Support\Toman::fromRials((int) $wallet['amount'])) }} تومان کسر می‌شود · موجودی پس از پرداخت: {{ \App\Support\Toman::format(\App\Support\Toman::fromRials((int) $wallet['balance_after'])) }} تومان</p>
                                 @else
-                                    <p class="ad-wallet-note">برای پرداخت این نوبت {{ number_format($wallet['shortage']) }} ریال کمبود موجودی دارید.</p>
+                                    <p class="ad-wallet-note">برای پرداخت این نوبت {{ \App\Support\Toman::format(\App\Support\Toman::fromRials((int) $wallet['shortage'])) }} تومان کمبود موجودی دارید.</p>
                                 @endif
                             </div>
                             @if ($wallet['sufficient'])
@@ -315,7 +315,7 @@
                                 <p class="font-bold">
                                     جهت فعالسازی نوبت، مبلغ <s
                                         class="text-rose-500">{{ number_format($fetchData['stauts']['price']) }}</s>
-                                    {{ number_format($fetchData['status']['price_after_discount']) }} ریال پرداخت
+                                    {{ \App\Support\Toman::format(\App\Support\Toman::fromRials((int) $fetchData['status']['price_after_discount'])) }} تومان پرداخت
                                     نمایید
                                     @if (isset($fetchData['payment']['termAndCondition']))
                                         <div class="flex items-center mt-3" wire:ignore>
@@ -333,7 +333,7 @@
                         @else
                             <div>
                                 <p class="font-bold">
-                                    جهت فعالسازی نوبت، مبلغ {{ number_format($fetchData['stauts']['price']) }} ریال
+                                    جهت فعالسازی نوبت، مبلغ {{ \App\Support\Toman::format(\App\Support\Toman::fromRials((int) $fetchData['stauts']['price'])) }} تومان
                                     پرداخت
                                     نمایید
                                 </p>
@@ -524,7 +524,7 @@
                                             data="{{ front_asset('assets/svg/solar_card-outline.svg') }}"></object>
                                         <strong>مبلغ پرداختی:</strong>
                                     </p>
-                                    <p class="mr-2">{{ number_format($fetchData['stauts']['price']) }} ریال</p>
+                                    <p class="mr-2">{{ \App\Support\Toman::format(\App\Support\Toman::fromRials((int) $fetchData['stauts']['price'])) }} تومان</p>
                                 </div>
                             @endif
 
@@ -560,10 +560,10 @@
                                     <p>مبلغ قابل پرداخت</p>
                                     @if (isset($fetchData['status']['price_after_discount']))
                                         <s class="text-rose-500">
-                                            <p>{{ number_format($fetchData['stauts']['price']) }} ریال</p>
+                                            <p>{{ \App\Support\Toman::format(\App\Support\Toman::fromRials((int) $fetchData['stauts']['price'])) }} تومان</p>
                                         </s>
                                     @else
-                                        <p>{{ number_format($fetchData['stauts']['price']) }} ریال</p>
+                                        <p>{{ \App\Support\Toman::format(\App\Support\Toman::fromRials((int) $fetchData['stauts']['price'])) }} تومان</p>
                                     @endif
                                 </div>
                                 @if (isset($fetchData['status']['price_after_discount']))
@@ -571,7 +571,7 @@
                                         <p>
                                             <span>مبلغ بعد از تخفیف</span>
                                         </p>
-                                        <p>{{ number_format($fetchData['status']['price_after_discount']) }} ریال</p>
+                                        <p>{{ \App\Support\Toman::format(\App\Support\Toman::fromRials((int) $fetchData['status']['price_after_discount'])) }} تومان</p>
                                     </div>
                                 @endif
                             </div>

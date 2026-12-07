@@ -28,9 +28,19 @@
                     </div>
                     <div class="card-body">
                         <div class="mb-5 collapse
-                        @if (!empty($search['id']) || !empty($search['code']) || !empty($search['active'])) show @endif"
-                            id="advanceSearch" wire:ignore>
-                            <form class="form-horizontal example" autocomplete="off">
+                        @if (!empty($search)) show @endif"
+                            id="advanceSearch" wire:ignore.self>
+                            <form class="form-horizontal example" wire:submit="startSearch" autocomplete="off">
+                                <div class="row mb-4">
+                                    <div class="col-md-6">
+                                        <label for="transaction-from">از تاریخ</label>
+                                        <input id="transaction-from" class="form-control" type="text" data-jdp data-jdp-only-date wire:model="search.from" placeholder="۱۴۰۵/۰۱/۰۱">
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label for="transaction-to">تا تاریخ</label>
+                                        <input id="transaction-to" class="form-control" type="text" data-jdp data-jdp-only-date wire:model="search.to" placeholder="۱۴۰۵/۰۱/۰۱">
+                                    </div>
+                                </div>
                                 <div class="row mb-4">
                                     <label for="search-id" class="col-md-2 form-label">آیدی</label>
                                     <div class="col-md-10">
@@ -72,7 +82,6 @@
                                         <select wire:model='search.transaction.status' name="country"
                                             class="form-control form-select" id="default-dropdown"
                                             data-bs-transactionholder="انتخاب کنید..">
-                                            <option value="-1" label="انتخاب کنید"></option>
                                             @foreach (Modules\Transaction\Enum\TransactionStatusEnum::cases() as $key => $value)
                                                 <option value="{{ $value->value }}"> {{ $value->getName() }}</option>
                                             @endforeach
@@ -87,12 +96,15 @@
                                             type="text">
                                     </div>
                                 </div>
-                                <button class="btn btn-primary" type="button" wire:click="startSearch"
+                                <button class="btn btn-primary" type="submit"
                                     wire:loading.class="bg-gray btn-loading disabled">جست و
                                     جو
                                 </button>
                             </form>
                         </div>
+                        @if ($dateError)
+                            <p class="text-danger" role="alert">{{ $dateError }}</p>
+                        @endif
                         <div class="table-responsive mb-3">
                             <table class="table text-nowrap text-md-nowrap table-bordered text-center"
                                 wire:loading.class="op-0-3">
@@ -102,9 +114,9 @@
                                         <th scope="col">نام</th>
                                         <th scope="col">نوبت</th>
                                         <th scope="col">زمان ایجاد تراکنش</th>
-                                        <th scope="col">زمان ارجاع به بانک</th>
+                                        <th scope="col">زمان تأیید پرداخت</th>
                                         <th scope="col">وضعیت</th>
-                                        <th scope="col">مبلغ</th>
+                                        <th scope="col">مبلغ نهایی (تومان)</th>
                                         <th scope="col">کارت آیدی</th>
                                         <th scope="col">عملیات</th>
                                     </tr>
@@ -115,10 +127,12 @@
                                             <tr class="text-center {{ $transaction->status->rowClassColor() }}">
                                                 <td>{{ $transaction->id }}</td>
                                                 <td>
+                                                    @if ($transaction->user)
                                                     <a target="bank"
                                                         href="{{ route('admin.user.document', ['user' => $transaction->user->id]) }}">
-                                                        {{ $transaction->user->fullName }}
+                                                        {{ trim((string) $transaction->user->fullName) ?: $transaction->user->mobile }}
                                                     </a>
+                                                    @else — @endif
                                                 </td>
                                                 <td>
                                                     <a
@@ -126,9 +140,9 @@
                                                         {{ $transaction->appid() }}
                                                     </a>
                                                 </td>
-                                                <td>{{ verta($transaction->created_at)->format('%d %b، ساعت H:i') }}
+                                                <td>{{ $transaction->created_at ? verta($transaction->created_at)->format('Y/m/d H:i') : '—' }}
                                                 </td>
-                                                <td>{{ verta($transaction->updated_at)->format('%d %b، ساعت H:i') }}
+                                                <td>{{ $transaction->status === \Modules\Transaction\Enum\TransactionStatusEnum::SUCCESSFUL && filled($transaction->detail['paid_at'] ?? null) ? verta($transaction->listing_date)->format('Y/m/d H:i') : '—' }}
                                                 </td>
                                                 <td>
                                                     <span class=" badge {{ $transaction->status->badgeClass() }}">
@@ -137,7 +151,7 @@
                                                 </td>
                                                 <td>
                                                     <span>
-                                                        {{ number_format($transaction->total_cost) }}
+                                                        {{ \App\Support\Toman::format(\App\Support\Toman::fromRials((int) $transaction->total_cost)) }}
                                                     </span>
                                                 </td>
                                                 <td>
@@ -198,6 +212,7 @@
     <script src="{{ admin_asset('plugins/sweet-alert/admin.sweetalert.js') }}"></script>
     <script>
         $(document).ready(function() {
+            window.jalaliDatepicker?.startWatch({ zIndex: 99999 });
             $('body').on('click', '.cart_hash', function() {
                 var cartHash = $(this).data('id');
                 var tempInput = document.createElement('textarea');

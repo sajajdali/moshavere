@@ -14,6 +14,18 @@ class Transaction extends Model
 {
     use HasFactory;
 
+    public static function paymentDateSql(\Illuminate\Database\Connection $connection): string
+    {
+        $grammar = $connection->getQueryGrammar();
+        $status = $grammar->wrap('transactions.status');
+        $paidAt = $grammar->wrap('transactions.detail->paid_at');
+        $createdAt = $grammar->wrap('transactions.created_at');
+        $successful = TransactionStatusEnum::SUCCESSFUL->value;
+
+        // Successful callbacks store Tehran wall time as SQL datetime or ISO 8601.
+        return "COALESCE(CASE WHEN {$status} = {$successful} THEN NULLIF(REPLACE(SUBSTR({$paidAt}, 1, 19), 'T', ' '), '') END, {$createdAt})";
+    }
+
     /**
      * The attributes that are mass assignable.
      */

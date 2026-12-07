@@ -2,6 +2,7 @@
 
 namespace Modules\Transaction\Livewire;
 
+use App\Support\JalaliDate;
 use Livewire\Component;
 use Livewire\Attributes\Url;
 use Livewire\WithPagination;
@@ -18,15 +19,30 @@ class TransactionLivewire extends Component
     public array $fetchData = [];
     public function startSearch()
     {
-        $this->render();
+        $this->resetPage();
     }
     public function resetProperties() {
         $this->search = [] ;
-        return $this->render();
+        $this->resetPage();
     }
     public function render()
     {
-        $query =  Transaction::query();
+        $query = Transaction::query()->with('user');
+        $date = Transaction::paymentDateSql($query->getModel()->getConnection());
+        $from = $this->search['from'] ?? null;
+        $to = $this->search['to'] ?? null;
+        $dateError = JalaliDate::rangeError($from, $to);
+        $query->select('transactions.*')->selectRaw("{$date} as listing_date");
+        if ($dateError) {
+            $query->whereRaw('1 = 0');
+        } else {
+            if ($start = JalaliDate::toGregorian($from)) {
+                $query->whereRaw("{$date} >= ?", [$start]);
+            }
+            if ($end = JalaliDate::toGregorian($to)) {
+                $query->whereRaw("{$date} < ?", [\Carbon\CarbonImmutable::parse($end)->addDay()->toDateString()]);
+            }
+        }
         $searchCriteria = [
             'remove_0_transaction' => [
                 'condition' => true,
@@ -43,7 +59,10 @@ class TransactionLivewire extends Component
             'search.transaction.status' => [
                 'condition' => isset($this->search['transaction']['status']),
                 'callback' => function ($query) {
-                    return $query->where('status', TransactionStatusEnum::tryFrom($this->search['transaction']['status']));
+                    $value = $this->search['transaction']['status'];
+                    $status = is_numeric($value) ? TransactionStatusEnum::tryFrom((int) $value) : null;
+
+                    return $status && $status !== TransactionStatusEnum::ALL ? $query->where('status', $status->value) : $query;
                 },
             ],
             'search-user-id' => [
@@ -106,7 +125,7 @@ class TransactionLivewire extends Component
         return view(
             'transaction::livewire.transaction-livewire',
 
-            ['transactions' => $query->orderByDesc('id')->paginate(10)]
+            ['transactions' => $query->orderByDesc('listing_date')->orderByDesc('id')->paginate(10), 'dateError' => $dateError]
         );
     }
 }

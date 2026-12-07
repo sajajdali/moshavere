@@ -26,7 +26,7 @@
                     <tr wire:key="pay-{{ $row->source }}-{{ $row->row_id }}">
                         <td>
                             {{ verta($row->paid_at_carbon)->format('Y/m/d') }}
-                            <span class="fin-sub" dir="ltr">{{ $row->paid_at_carbon->format('H:i') }}</span>
+                            @if ($row->source !== 'worksheet') <span class="fin-sub" dir="ltr">{{ $row->paid_at_carbon->format('H:i') }}</span> @endif
                         </td>
                         @if ($showPatient)
                             <td>
@@ -37,7 +37,7 @@
                             </td>
                         @endif
                         <td>
-                            <span class="fin-badge-src {{ $row->source }}">{{ $row->is_manual ? 'ثبت دستی' : 'سیستمی' }}</span>
+                            <span class="fin-badge-src {{ $row->source }}">{{ $row->source_label }}</span>
                             @if ($row->is_refund)
                                 <span class="badge bg-danger ms-1">بازگشت وجه</span>
                             @endif
@@ -50,7 +50,7 @@
                             @endif
                         </td>
                         <td>{{ $row->doctor_name ?: '-' }}</td>
-                        <td><span class="fin-amount {{ $row->is_refund ? 'is-refund' : '' }}">{{ number_format($row->amount) }}</span></td>
+                        <td><span class="fin-amount {{ $row->is_refund ? 'is-refund' : '' }}">{{ \App\Support\Toman::format($row->amount) }}</span></td>
                         <td class="text-muted" dir="ltr">{{ $row->reference ?: '-' }}</td>
                         @if ($canEdit || $canDelete)
                             <td>

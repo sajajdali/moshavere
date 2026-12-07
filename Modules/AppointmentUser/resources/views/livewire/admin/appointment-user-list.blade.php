@@ -25,9 +25,13 @@
         .appointment-card{background:#fff;border:1px solid #e6e8ec;border-radius:16px;box-shadow:0 1px 2px rgba(16,24,40,.04);overflow:hidden}
         .appointment-toolbar{padding:16px 18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1px solid #eef0f3}
         .appointment-search{position:relative;flex:1;min-width:280px}
-        .appointment-search i{position:absolute;right:14px;top:50%;transform:translateY(-50%);color:#98a2b3;font-size:15px}
+        .appointment-search-form{display:flex;align-items:center;gap:8px;flex:1;min-width:280px}
+        .appointment-search-form .appointment-search{min-width:0}
+        .appointment-search-form .appointment-search-submit{position:absolute;left:5px;top:5px;width:34px;height:34px;padding:0;border-radius:8px;border-color:#0f766e;color:#fff;background:#0f766e}
+        .appointment-search-form .appointment-search-submit:hover{background:#0b5c56;border-color:#0b5c56;color:#fff}
+        .appointment-search-submit i{font-size:15px}
         .appointment-search input,.appointment-filter-grid input,.appointment-filter-grid select{width:100%;height:40px;border:1px solid #d5dae1;border-radius:9px;background:#fff;padding:0 12px;font-size:13px;color:#101828;outline:none}
-        .appointment-search input{height:44px;border-radius:11px;background:#fbfcfd;padding-right:40px;font-size:13.5px}
+        .appointment-search input{height:44px;border-radius:11px;background:#fbfcfd;padding-right:12px;padding-left:50px;font-size:13.5px}
         .appointment-search input:focus,.appointment-filter-grid input:focus,.appointment-filter-grid select:focus{border-color:#0f766e;box-shadow:0 0 0 3px rgba(15,118,110,.10)}
         .appointment-tabs{display:flex;align-items:center;gap:6px;padding:4px;background:#f2f4f7;border-radius:11px;flex-wrap:wrap}
         .voip-followup-filter select{height:42px;min-width:205px;border:1px solid #fdb022;border-radius:10px;padding:0 11px;background:#fffaeb;color:#93370d;font-size:12.5px;font-weight:600;outline:none}
@@ -152,10 +156,14 @@
 
         <div class="appointment-card">
             <div class="appointment-toolbar">
-                <div class="appointment-search">
-                    <i class="fa fa-search"></i>
-                    <input wire:model.live.debounce.600ms="search.user_mobile" placeholder="جست و جو بر اساس شماره موبایل..." type="text">
-                </div>
+                <form class="appointment-search-form" wire:submit="applyPatientSearch">
+                    <div class="appointment-search">
+                        <input wire:model="patientSearchInput" placeholder="جست‌وجو با موبایل، نام یا نام خانوادگی..." aria-label="جست‌وجو با موبایل، نام یا نام خانوادگی بیمار" type="text">
+                        <button class="om-btn appointment-search-submit" type="submit" aria-label="اعمال جست‌وجو" title="اعمال جست‌وجو" wire:loading.attr="disabled" wire:target="applyPatientSearch">
+                            <i class="fa fa-search" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                </form>
                 <div class="appointment-tabs">
                     <button class="appointment-tab {{ blank($search['AppointmentStatus']) ? 'active' : '' }}" wire:click="$set('search.AppointmentStatus', null)" type="button">همه <span>{{ $totalStats }}</span></button>
                     <button class="appointment-tab {{ (string) $search['AppointmentStatus'] === (string) \Modules\AppointmentUser\Enum\AppointmentUserStatusEnum::STATUS_SUCCESSFUL->value ? 'active' : '' }}" wire:click="$set('search.AppointmentStatus', {{ \Modules\AppointmentUser\Enum\AppointmentUserStatusEnum::STATUS_SUCCESSFUL->value }})" type="button">تایید شده</button>

@@ -44,13 +44,13 @@ class FinanceDashboard extends Component
 
     public function render()
     {
+        $this->authorizeFinance('finance');
         $summary = app(FinanceReportService::class)->summary($this->serviceFilters());
 
         return view('finance::livewire.finance-dashboard', [
             'summary' => $summary,
             'options' => $this->filterOptions(),
             'maxDay' => max(1, (int) $summary['byDay']->max('total')),
-            'canCreate' => $this->can('finance.create'),
         ]);
     }
 }

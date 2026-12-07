@@ -6,12 +6,18 @@ use App\Rules\NationalCodeRule;
 use Livewire\Component;
 use Livewire\Attributes\On;
 use Livewire\WithPagination;
+use Livewire\WithFileUploads;
+use Livewire\Attributes\Locked;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use App\Models\Media;
 use Modules\Front\app\Models\FeedBack;
 use Modules\Front\enum\FeedbackId;
 use Modules\User\app\Models\PatientNote;
 use Modules\User\Entities\User;
 use Modules\User\Enum\UserMetaEnum;
 use Modules\User\Support\PatientProfile;
+use Modules\User\Support\PatientMediaGallery;
 use Illuminate\Validation\Rule;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Modules\Transaction\app\Models\Transaction;
@@ -21,8 +27,84 @@ use Modules\AppointmentUser\app\Models\FeedbackForm;
 class Index extends Component
 {
     use AuthorizesRequests, WithPagination;
+    use WithFileUploads;
 
-    public $user ;
+    #[Locked]
+    public User $user;
+
+    public array $images = [];
+    public string $mediaTitle = '';
+    public string $mediaDescription = '';
+    public ?int $appointmentUserId = null;
+
+    public function uploadImages(): void
+    {
+        $this->authorize('user.documentte');
+        $this->authorize('update', $this->user);
+        $this->validate([
+            'images' => 'required|array|min:1|max:10',
+            'images.*' => 'required|image|mimes:jpg,jpeg,png,webp|max:10240',
+            'mediaTitle' => 'nullable|string|max:255',
+            'mediaDescription' => 'nullable|string|max:5000',
+            'appointmentUserId' => ['nullable', 'integer', Rule::exists('appointment_users', 'id')
+                ->where('user_id', $this->user->id)->whereNull('deleted_at')],
+        ], [], ['images' => 'تصاویر', 'images.*' => 'تصویر', 'appointmentUserId' => 'نوبت مرتبط']);
+
+        $paths = [];
+        try {
+            DB::transaction(function () use (&$paths) {
+                foreach ($this->images as $image) {
+                    $path = $image->store('patient-media/'.$this->user->id, 'local');
+                    if (! $path) {
+                        throw new \RuntimeException('ذخیره تصویر انجام نشد.');
+                    }
+                    $paths[] = $path;
+                    $media = Media::create([
+                        'collection' => 'patient_images',
+                        'disk' => 'local',
+                        'path' => $path,
+                        'original_name' => mb_substr($image->getClientOriginalName(), 0, 255),
+                        'mime_type' => $image->getMimeType(),
+                        'size' => $image->getSize(),
+                        'title' => trim($this->mediaTitle) ?: null,
+                        'description' => trim($this->mediaDescription) ?: null,
+                        'uploaded_by' => auth()->id(),
+                    ]);
+                    $this->user->media()->attach($media);
+                    if ($this->appointmentUserId !== null) {
+                        $appointment = $this->user->appointments()->findOrFail($this->appointmentUserId);
+                        $appointment->media()->attach($media);
+                    }
+                }
+            });
+        } catch (\Throwable $exception) {
+            Storage::disk('local')->delete($paths);
+            throw $exception;
+        }
+
+        $this->reset('images', 'mediaTitle', 'mediaDescription');
+        $this->resetPage('media_page');
+        $this->dispatch('patient-media-saved');
+        $this->dispatch('showAlert', message: 'تصاویر با موفقیت به پرونده اضافه شدند');
+    }
+
+    public function deleteMedia(int $id): void
+    {
+        $this->authorize('user.documentte');
+        $this->authorize('update', $this->user);
+        $media = $this->user->media()->where('collection', 'patient_images')->findOrFail($id);
+        // Remove the file first: if storage fails the record remains available for a retry.
+        if (! Storage::disk($media->disk)->delete($media->path)) {
+            $this->addError('images', 'حذف فایل انجام نشد؛ دوباره تلاش کنید.');
+            return;
+        }
+        DB::transaction(function () use ($media) {
+            DB::table('mediables')->where('media_id', $media->id)->delete();
+            $media->delete();
+        });
+        $this->resetPage('media_page');
+        $this->dispatch('showAlert', message: 'تصویر حذف شد');
+    }
 
     public array $fetchData = [];
     public array $form = [];
@@ -183,6 +265,11 @@ class Index extends Component
         $user = $user ?? request()->route('user');
         $this->user = User::findOrFail($user instanceof User ? $user->getKey() : $user);
         $this->authorize('user.documentte');
+        $selection = validator(['appointment_user_id' => request()->query('appointment_user_id')], [
+            'appointment_user_id' => ['nullable', 'integer', Rule::exists('appointment_users', 'id')
+                ->where('user_id', $this->user->id)->whereNull('deleted_at')],
+        ])->validate();
+        $this->appointmentUserId = filled($selection['appointment_user_id']) ? (int) $selection['appointment_user_id'] : null;
         $this->fillProfile();
     }
 
@@ -255,26 +342,31 @@ class Index extends Component
             ->orderByDesc('date_visit')->orderByDesc('start_time')
             ->paginate(10, ['*'], 'appointments_page');
 
-        $payments = Transaction::with('transactionable')
+        $payments = Transaction::with('transactionable')->select('transactions.*')
+            ->selectRaw(Transaction::paymentDateSql((new Transaction)->getConnection()).' as listing_date')
             ->where('user_id', $this->user->id)
-            ->latest('id')
+            ->orderByDesc('listing_date')->orderByDesc('id')
             ->paginate(10, ['*'], 'payments_page');
 
         $appointmentIds = $this->user->appointments()->withTrashed()->pluck('id');
 
         // the financial summary of the Finance module (when the module is enabled and the user may see it)
         $finance = $this->financeEnabled();
+        $patientMedia = PatientMediaGallery::paginate($this->user);
 
         return view('user::livewire.admin.user.user-document.index', [
+            'patientMedia' => $patientMedia,
+            'patientMediaGroups' => PatientMediaGallery::groups($patientMedia->getCollection()),
+            'mediaAppointments' => $this->user->appointments()->with('service')->orderByDesc('date_visit')->get(),
             'appointments'    => $appointments,
             'appointmentCount' => $this->user->appointments()->count(),
             'payments'        => $payments,
             // with the Finance module the total includes the payments registered by hand (minus the refunds)
             'paidTotal'       => $finance
                 ? app(\Modules\Finance\Services\FinanceReportService::class)->totals(['user_id' => $this->user->id])->net
-                : (int) Transaction::where('user_id', $this->user->id)
+                : \App\Support\Toman::fromRials((int) Transaction::where('user_id', $this->user->id)
                     ->where('status', \Modules\Transaction\Enum\TransactionStatusEnum::SUCCESSFUL)
-                    ->sum('total_cost'),
+                    ->sum('total_cost')),
             'notes'           => PatientNote::with('author')->where('user_id', $this->user->id)->latest('id')->get(),
             'finance'         => $finance,
             'answeredForms'   => $this->answeredForms($appointmentIds),

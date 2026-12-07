@@ -18,7 +18,7 @@ class PatientReport extends Component
 {
     use InteractsWithFinanceFilters, WithPagination;
 
-    public const SORTS = ['net', 'payments_count', 'system_total', 'manual_total', 'refund_total', 'last_paid_at'];
+    public const SORTS = ['net', 'payments_count', 'system_total', 'manual_total', 'worksheet_total', 'refund_total', 'last_paid_at'];
 
     #[Url]
     public array $filter = [];
@@ -63,8 +63,8 @@ class PatientReport extends Component
 
         return $rows->map(function ($row) use ($users) {
             $user = $users[$row->user_id] ?? null;
-            $row->name = $user ? ($user->fullName ?: $user->mobile) : 'کاربر حذف شده';
-            $row->mobile = $user?->mobile;
+            $row->name = $user ? ($user->fullName ?: $user->mobile) : ($row->patient_name ?: 'کاربر حذف شده');
+            $row->mobile = $user?->mobile ?? $row->patient_phone;
 
             return $row;
         });

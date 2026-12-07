@@ -1,5 +1,5 @@
-<div class="pf-page" x-data="{ tab: (location.hash || '#appointments').replace('#', '') }"
-    x-init="if (!['appointments','feedbacks','payments','finance','notes'].includes(tab)) tab = 'appointments'">
+<div class="pf-page" x-data="{ tab: (location.hash || '#{{ $appointmentUserId ? 'media' : 'appointments' }}').replace('#', '') }"
+    x-init="if (!['appointments','feedbacks','payments','finance','notes','media'].includes(tab)) tab = 'appointments'">
     @php
         $patientName = trim((string) $user->fullName) !== '' ? $user->fullName : $user->mobile;
         $initial = mb_substr(trim((string) $patientName), 0, 1);
@@ -14,6 +14,7 @@
 
     @once
         @push('styles')
+            <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/fancybox/3.5.7/jquery.fancybox.min.css">
             <style>
                 .pf-page { --pf-border: #e6e9ef; --pf-muted: #6b7a8c; --pf-soft: #f4f7fb; --pf-accent: #2f80c9; }
                 .pf-card { background: #fff; border: 1px solid var(--pf-border); border-radius: 14px; box-shadow: 0 1px 3px rgba(16, 24, 40, .05); margin-bottom: 20px; }
@@ -43,12 +44,32 @@
                 .pf-form-section { background: var(--pf-soft); border: 1px solid var(--pf-border); border-radius: 12px; padding: 16px 18px 18px; margin-bottom: 14px; }
                 .pf-form-section-title { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; margin-bottom: 14px; color: var(--pf-accent); }
                 .pf-form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+                .pf-media-card { min-width: 0; overflow-wrap: anywhere; }
+                .pf-media-group-title { padding-bottom: 12px; margin-bottom: 18px; border-bottom: 2px solid var(--pf-accent); }
+                .pf-media-description { white-space: pre-line; overflow-wrap: anywhere; }
+                .pf-upload-previews { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+                .pf-upload-preview { min-width: 0; padding: 10px; border: 1px solid var(--pf-border); border-radius: 10px; background: #fff; overflow-wrap: anywhere; }
+                .pf-upload-preview img { width: 100%; height: 130px; object-fit: contain; }
+                .patient-media-lightbox .fancybox-caption__body { overflow-wrap: anywhere; }
+                #media-appointment-wrap { width: 100%; min-width: 0; }
+                #media-appointment-wrap > .select2-container { display: block; width: 100% !important; max-width: 100%; }
+                #media-appointment-wrap .select2-selection { width: 100%; }
                 .pf-input .input-group-text { background: #fff; color: var(--pf-muted); border-color: var(--pf-border); }
                 .pf-input .form-control { border-color: var(--pf-border); }
                 .pf-input:focus-within .input-group-text, .pf-input:focus-within .form-control { border-color: var(--pf-accent); }
                 .pf-input.is-invalid .input-group-text, .pf-input.is-invalid .form-control { border-color: #dc3545; }
                 .pf-form-actions { display: flex; gap: 8px; margin-top: 18px; }
-                .pf-tabs { display: flex; gap: 4px; padding: 8px 12px 0; border-bottom: 1px solid var(--pf-border); overflow-x: auto; }
+                .pf-tabs-nav { display: flex; align-items: center; gap: 4px; padding: 0 8px; border-bottom: 1px solid var(--pf-border); }
+                .pf-tabs { display: flex; flex: 1; min-width: 0; gap: 4px; padding: 8px 4px 0; overflow-x: auto; overflow-y: hidden;
+                    -webkit-overflow-scrolling: touch; scrollbar-width: thin; scrollbar-color: #9aafc4 var(--pf-soft); }
+                .pf-tabs::-webkit-scrollbar { height: 7px; }
+                .pf-tabs::-webkit-scrollbar-track { background: var(--pf-soft); }
+                .pf-tabs::-webkit-scrollbar-thumb { background: #9aafc4; border-radius: 8px; }
+                .pf-tabs-scroll { display: flex; align-items: center; justify-content: center; flex: 0 0 34px; width: 34px; height: 36px;
+                    border: 1px solid var(--pf-border); border-radius: 8px; background: var(--pf-soft); color: var(--pf-accent); cursor: pointer; }
+                .pf-tabs-scroll:hover { background: #e3f0fb; }
+                .pf-tabs-scroll i { transform: rotate(180deg); }
+                .pf-tabs-scroll:focus-visible { outline: 2px solid var(--pf-accent); outline-offset: 2px; }
                 .pf-tab { display: inline-flex; align-items: center; gap: 8px; padding: 12px 16px; border: 0; background: none; color: var(--pf-muted);
                     font-weight: 600; font-size: 14px; white-space: nowrap; border-bottom: 3px solid transparent; margin-bottom: -1px; cursor: pointer; }
                 .pf-tab:hover { color: var(--pf-accent); }
@@ -254,7 +275,7 @@
             <div class="pf-stat">
                 <span class="pf-stat-icon green"><i class="fa fa-credit-card" aria-hidden="true"></i></span>
                 <div>
-                    <div class="pf-stat-value">{{ number_format($paidTotal) }}</div>
+                    <div class="pf-stat-value">{{ \App\Support\Toman::format($paidTotal) }} تومان</div>
                     <div class="pf-stat-label">مجموع پرداخت های موفق</div>
                 </div>
             </div>
@@ -263,7 +284,20 @@
 
     {{-- tabs --}}
     <div class="pf-card">
-        <div class="pf-tabs" role="tablist">
+        <div class="pf-tabs-nav" dir="rtl" x-data="{ tabsOverflow: false }"
+            x-init="$nextTick(() => tabsOverflow = $refs.patientTabs.scrollWidth > $refs.patientTabs.clientWidth)"
+            @resize.window.debounce.150ms="tabsOverflow = $refs.patientTabs.scrollWidth > $refs.patientTabs.clientWidth">
+            <button type="button" class="pf-tabs-scroll" x-show="tabsOverflow" x-cloak aria-label="پیمایش تب‌ها به راست"
+                @click="$refs.patientTabs.scrollBy({ left: 240, behavior: 'smooth' })">
+                <i class="fa fa-angle-left" aria-hidden="true"></i>
+            </button>
+        <div class="pf-tabs" role="tablist" x-ref="patientTabs"
+            @wheel="if (!$event.ctrlKey && !$event.shiftKey && Math.abs($event.deltaY) > Math.abs($event.deltaX) && $el.scrollWidth > $el.clientWidth) {
+                const previous = $el.scrollLeft;
+                const delta = $event.deltaY * ($event.deltaMode === 1 ? 32 : ($event.deltaMode === 2 ? $el.clientWidth : 1));
+                $el.scrollLeft -= delta;
+                if ($el.scrollLeft !== previous) $event.preventDefault();
+            }">
             <button type="button" class="pf-tab" :class="{ 'is-active': tab === 'appointments' }"
                 @click="tab = 'appointments'; location.hash = 'appointments'">
                 <i class="fa fa-bookmark" aria-hidden="true"></i> نوبت ها
@@ -288,6 +322,122 @@
                 <i class="fa fa-comment-o" aria-hidden="true"></i> یادداشت ها
                 <span class="pf-tab-count">{{ number_format($notes->count()) }}</span>
             </button>
+            <button type="button" class="pf-tab" :class="{ 'is-active': tab === 'media' }"
+                @click="tab = 'media'; location.hash = 'media'">
+                <i class="fa fa-picture-o" aria-hidden="true"></i> تصاویر پرونده
+                <span class="pf-tab-count">{{ number_format($patientMedia->total()) }}</span>
+            </button>
+        </div>
+            <button type="button" class="pf-tabs-scroll" x-show="tabsOverflow" x-cloak aria-label="پیمایش تب‌ها به چپ"
+                @click="$refs.patientTabs.scrollBy({ left: -240, behavior: 'smooth' })">
+                <i class="fa fa-angle-right" aria-hidden="true"></i>
+            </button>
+        </div>
+
+        <div class="pf-panel" x-show="tab === 'media'" x-cloak>
+            @can('update', $user)
+                <form x-data="patientMediaUpload()" @submit.prevent="saveImages()"
+                    @patient-media-saved.window="clearSelection()"
+                    class="pf-form-section" enctype="multipart/form-data" :aria-busy="busy">
+                    <div class="pf-form-section-title">افزودن تصاویر به پرونده بیمار</div>
+                    <div class="row g-3">
+                        <div class="col-6">
+                            <label for="patient-images">تصاویر (حداکثر ۱۰ فایل، هر فایل ۱۰ مگابایت)</label>
+                            <input id="patient-images" type="file" x-ref="filesInput" @change="selectFiles($event)" :disabled="busy"
+                                wire:ignore accept="image/jpeg,image/png,image/webp" multiple class="form-control">
+                            <small class="text-muted">فرمت‌های مجاز: JPG، PNG و WebP. تصاویر بزرگ‌تر از ۱ مگابایت پیش از آپلود فشرده می‌شوند.</small>
+                            @error('images') <div class="text-danger">{{ $message }}</div> @enderror
+                            @foreach ($errors->get('images.*') as $messages)
+                                @foreach ($messages as $message) <div class="text-danger">{{ $message }}</div> @endforeach
+                            @endforeach
+                            <div wire:ignore class="mt-3">
+                                <div x-show="busy" x-cloak role="status" aria-live="polite" class="mb-3">
+                                    <i class="fa fa-circle-o-notch fa-spin me-1" aria-hidden="true"></i>
+                                    <span x-show="preparing">در حال آماده‌سازی و فشرده‌سازی تصاویر… <span x-text="preparedCount + ' / ' + totalFiles"></span></span>
+                                    <span x-show="uploading">در حال آپلود تصاویر… <span x-text="progress + '%'"></span></span>
+                                    <span x-show="saving">در حال ذخیره تصاویر در پرونده…</span>
+                                    <div x-show="uploading" class="progress mt-2" role="progressbar" aria-label="پیشرفت آپلود تصاویر" :aria-valuenow="progress" aria-valuemin="0" aria-valuemax="100">
+                                        <div class="progress-bar" :style="{ width: progress + '%' }"></div>
+                                    </div>
+                                </div>
+                                <div x-show="error" x-text="error" x-cloak role="alert" class="alert alert-danger"></div>
+                                <div x-show="previews.length" x-cloak>
+                                    <div class="fw-bold mb-2">پیش‌نمایش تصاویر انتخاب‌شده</div>
+                                    <p x-show="ready" class="text-success">آپلود انجام شد. تصاویر را بررسی کنید و برای ثبت نهایی، «ذخیره تصاویر» را بزنید.</p>
+                                    <div class="pf-upload-previews">
+                                        <template x-for="(preview, index) in previews" :key="preview.url">
+                                            <div class="pf-upload-preview">
+                                                <a :href="preview.url" data-patient-media-gallery data-fancybox="patient-media-preview" data-type="image" :data-media-title="preview.name">
+                                                    <img :src="preview.url" :alt="preview.name">
+                                                </a>
+                                                <div x-text="preview.name" class="mt-2"></div>
+                                                <small class="pf-ltr" x-text="formatSize(preview.size)"></small>
+                                                <small x-show="preview.size < preview.originalSize" class="text-success" style="display:block">فشرده‌شده از <bdi x-text="formatSize(preview.originalSize)"></bdi></small>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <label for="media-title">عنوان (اختیاری)</label>
+                            <input id="media-title" wire:model="mediaTitle" maxlength="255" class="form-control">
+                            @error('mediaTitle') <div class="text-danger">{{ $message }}</div> @enderror
+                        </div>
+                        <div class="col-12">
+                            <label for="media-appointment">نوبت مرتبط (اختیاری)</label>
+                            <div id="media-appointment-wrap" wire:ignore>
+                                <select id="media-appointment" class="form-control form-select" style="width: 100%;">
+                                    <option value="" @selected($appointmentUserId === null)>بدون نوبت مرتبط</option>
+                                    @foreach ($mediaAppointments as $appointment)
+                                        <option value="{{ $appointment->id }}" @selected($appointmentUserId === $appointment->id)>#{{ $appointment->id }} - {{ $appointment->service?->title ?? 'بخش' }} - {{ verta($appointment->date_visit)->format('Y/m/d') }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            @error('appointmentUserId') <div class="text-danger">{{ $message }}</div> @enderror
+                        </div>
+                    </div>
+                    <label for="media-description" class="mt-3">توضیحات (اختیاری)</label>
+                    <textarea id="media-description" wire:model="mediaDescription" maxlength="5000" rows="2" class="form-control"></textarea>
+                    @error('mediaDescription') <div class="text-danger">{{ $message }}</div> @enderror
+                    <button class="btn btn-success mt-3" type="submit" :disabled="busy || !ready">
+                        <i x-show="saving" x-cloak class="fa fa-circle-o-notch fa-spin me-1" aria-hidden="true"></i>
+                        ذخیره تصاویر
+                    </button>
+                </form>
+            @endcan
+            @forelse ($patientMediaGroups as $groupKey => $group)
+                <section class="mb-4" wire:key="patient-gallery-{{ $groupKey }}">
+                    <h3 class="pf-form-section-title pf-media-group-title">
+                        @if ($group['appointment'])
+                            <span>نوبت <bdi>#{{ $group['appointment']->id }}</bdi> - {{ $group['appointment']->service?->title ?? 'بخش حذف شده' }} - {{ verta($group['appointment']->date_visit)->format('Y/m/d') }}</span>
+                        @else
+                            <span>تصاویر عمومی پرونده (بدون نوبت مرتبط)</span>
+                        @endif
+                    </h3>
+                    <div class="pf-form-grid">
+                    @foreach ($group['images'] as $image)
+                    <article class="pf-form-section pf-media-card" wire:key="patient-media-{{ $groupKey }}-{{ $image->id }}">
+                        <a href="{{ route('admin.user.media.show', [$user, $image->id]) }}"
+                            data-patient-media-gallery data-fancybox="patient-media-{{ $groupKey }}" data-type="image"
+                            data-media-title="{{ $image->title ?: $image->original_name }}">
+                            <img src="{{ route('admin.user.media.show', [$user, $image->id]) }}" alt="{{ $image->title ?: $image->original_name }}" loading="lazy" style="width:100%;height:180px;object-fit:contain">
+                        </a>
+                        <div class="mt-2 fw-bold">{{ $image->title ?: $image->original_name }}</div>
+                        <div class="pf-media-description">{{ $image->description }}</div>
+                        <div class="pf-sub mt-2">{{ verta($image->created_at)->format('Y/m/d ساعت H:i') }} · {{ $image->uploader?->full_name }}</div>
+                        @can('update', $user)
+                            <button type="button" class="btn btn-sm btn-outline-danger mt-2" wire:click="deleteMedia({{ $image->id }})"
+                                wire:confirm="این تصویر از پرونده حذف شود؟" wire:loading.attr="disabled" wire:target="deleteMedia({{ $image->id }})">حذف تصویر</button>
+                        @endcan
+                    </article>
+                    @endforeach
+                    </div>
+                </section>
+            @empty
+                <div class="pf-empty">هنوز تصویری در پرونده ثبت نشده است.</div>
+            @endforelse
+            <div class="mt-3 d-flex justify-content-center">{{ $patientMedia->links() }}</div>
         </div>
 
         {{-- appointments --}}
@@ -339,7 +489,7 @@
                                                 <span class="text-muted">بدون نیاز به پرداخت</span>
                                             @else
                                                 <span class="badge {{ $appointment->transaction->status->badgeClass() }}">{{ $appointment->transaction->status->getName() }}</span>
-                                                <span class="ms-1">{{ number_format($appointment->transaction->total_cost) }}</span>
+                                                <span class="ms-1">{{ \App\Support\Toman::format(\App\Support\Toman::fromRials((int) $appointment->transaction->total_cost)) }}</span>
                                             @endif
                                         @else
                                             <span class="text-muted">-</span>
@@ -350,7 +500,7 @@
                         </tbody>
                     </table>
                 </div>
-                <div class="mt-3">{{ $appointments->links() }}</div>
+                <div class="mt-3 d-flex justify-content-center">{{ $appointments->links() }}</div>
             @endif
         </div>
 
@@ -392,17 +542,17 @@
                                 <th>کد تراکنش</th>
                                 <th>مربوط به</th>
                                 <th>روش پرداخت</th>
-                                <th>مبلغ</th>
-                                <th>تخفیف</th>
-                                <th>مبلغ نهایی</th>
+                                <th>مبلغ (تومان)</th>
+                                <th>تخفیف (تومان)</th>
+                                <th>مبلغ نهایی (تومان)</th>
                                 <th>وضعیت</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach ($payments as $payment)
                                 <tr wire:key="payment-{{ $payment->id }}">
-                                    <td>{{ verta($payment->created_at)->format('Y/m/d') }}
-                                        <span class="pf-id" dir="ltr">{{ verta($payment->created_at)->format('H:i') }}</span></td>
+                                    <td>{{ verta($payment->listing_date)->format('Y/m/d') }}
+                                        <span class="pf-id" dir="ltr">{{ verta($payment->listing_date)->format('H:i') }}</span></td>
                                     <td class="pf-id" dir="ltr">{{ $payment->transaction_code ?? '-' }}</td>
                                     <td>
                                         @if ($payment->transactionable instanceof \Modules\AppointmentUser\app\Models\AppointmentUser)
@@ -412,16 +562,16 @@
                                         @endif
                                     </td>
                                     <td>{{ $payment->paid_by?->getName() ?: '-' }}</td>
-                                    <td>{{ number_format($payment->cost) }}</td>
-                                    <td>{{ number_format($payment->discount_amount) }}</td>
-                                    <td class="fw-bold">{{ number_format($payment->total_cost) }}</td>
+                                    <td>{{ \App\Support\Toman::format(\App\Support\Toman::fromRials((int) $payment->cost)) }}</td>
+                                    <td>{{ \App\Support\Toman::format(\App\Support\Toman::fromRials((int) $payment->discount_amount)) }}</td>
+                                    <td class="fw-bold">{{ \App\Support\Toman::format(\App\Support\Toman::fromRials((int) $payment->total_cost)) }}</td>
                                     <td><span class="badge {{ $payment->status->badgeClass() }}">{{ $payment->status->getName() }}</span></td>
                                 </tr>
                             @endforeach
                         </tbody>
                     </table>
                 </div>
-                <div class="mt-3">{{ $payments->links() }}</div>
+                <div class="mt-3 d-flex justify-content-center">{{ $payments->links() }}</div>
             @endif
         </div>
 
@@ -466,11 +616,49 @@
     </div>
 </div>
 @push('scripts')
+    <script src="{{ admin_default_asset('plugins/compressorjs/compressor.min.js') }}"></script>
+    <script src="{{ admin_default_asset('js/patient-media-upload.js') }}"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/fancybox/3.5.7/jquery.fancybox.min.js"></script>
+    <script src="{{ admin_asset('plugins/select2/select2.full.min.js') }}"></script>
     <script src="{{ admin_asset('plugins/sweet-alert/sweetalert.min.js') }}"></script>
     <script src="{{ admin_asset('plugins/sweet-alert/admin.sweetalert.js') }}"></script>
 
     <script>
         $(document).ready(function() {
+            // Delegation also covers images added or paginated by Livewire.
+            $('body').off('click.patientMediaGallery', '[data-patient-media-gallery]')
+                .on('click.patientMediaGallery', '[data-patient-media-gallery]', function(event) {
+                event.preventDefault();
+                event.stopPropagation();
+                const gallery = $(this).attr('data-fancybox');
+                const images = $('[data-patient-media-gallery]').filter(function() {
+                    return $(this).attr('data-fancybox') === gallery;
+                });
+                $.fancybox.open(images, {
+                    loop: true,
+                    baseClass: 'patient-media-lightbox',
+                    caption: function(instance, item) {
+                        return $('<div>').text(item.opts.$orig.attr('data-media-title') || '').html();
+                    },
+                }, images.index(this));
+            });
+            const appointmentSelect = $('#media-appointment');
+            if (appointmentSelect.length) {
+                appointmentSelect.select2({
+                    dir: 'rtl',
+                    width: '100%',
+                    placeholder: 'بدون نوبت مرتبط',
+                    allowClear: true,
+                    dropdownParent: $('#media-appointment-wrap'),
+                }).on('change.patientMedia', function() {
+                    const value = $(this).val();
+                    @this.set('appointmentUserId', value ? Number(value) : null, false);
+                });
+                // Keep Select2 in sync with server-side changes to the selection.
+                @this.$watch('appointmentUserId', value => {
+                    appointmentSelect.val(value ?? '').trigger('change.select2');
+                });
+            }
             Livewire.on('showAlert', param => {
                 showSwalSuccess(param.message)
             });

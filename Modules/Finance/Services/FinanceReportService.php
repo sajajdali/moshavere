@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Modules\AppointmentUser\app\Models\AppointmentUser;
 use Modules\Finance\app\Models\FinancePaymentPurpose;
 use Modules\Finance\Enum\FinancePaymentMethod;
+use Modules\Transaction\app\Models\Transaction;
 use Modules\User\Entities\User;
 use Modules\User\Enum\UserMetaEnum;
 
@@ -15,11 +16,13 @@ use Modules\User\Enum\UserMetaEnum;
  * Every money movement of a patient in one list:
  *  - `system`: the successful payments of the transactions table (online, wallet, ...)
  *  - `manual`: the payments / refunds registered by the clinic (POS, card to card, cash)
+ *  - `worksheet`: worksheet amount plus extra amount, dated by the visit date
  *
  * Rows share the same columns: source, row_id, user_id, paid_at, amount (signed: a refund is negative),
- * kind (payment|refund), method_key, purpose_id, appointment_id, doctor_id, reference, description.
+ * kind (payment|refund), method_key, purpose_id, appointment_id, doctor_id, reference, description,
+ * patient_name and patient_phone (fallbacks for older worksheet entries without a patient link).
  *
- * Filters: from, to (Y-m-d), user_id, doctor_id, method, purpose_id, source (system|manual), type (payment|refund), search
+ * Filters: from, to (Y-m-d), user_id, doctor_id, method, purpose_id, source (system|manual|worksheet), type (payment|refund), search
  */
 class FinanceReportService
 {
@@ -28,13 +31,37 @@ class FinanceReportService
         return DB::table('finance_payments')
             ->whereNull('deleted_at')
             ->selectRaw("'manual' as source, id as row_id, user_id, paid_at,
-                IF(type = 'refund', -amount, amount) as amount, type as kind, method as method_key, purpose_id,
-                appointment_user_id as appointment_id, doctor_id, reference_number as reference, description");
+                CASE WHEN type = 'refund' THEN -amount ELSE amount END as amount, type as kind, method as method_key, purpose_id,
+                appointment_user_id as appointment_id, doctor_id, reference_number as reference, description,
+                NULL as patient_name, NULL as patient_phone");
+    }
+
+    private function worksheetQuery(): Builder
+    {
+        $p = DB::getTablePrefix();
+        // Older databases allow duplicate mobile numbers. Only resolve an
+        // unlinked entry when the number identifies exactly one patient.
+        $patientsByMobile = DB::table('users')->select('mobile')->selectRaw('MIN(id) as patient_id')
+            ->whereNotNull('mobile')->where('mobile', '<>', '')
+            ->groupBy('mobile')->havingRaw('COUNT(*) = 1');
+
+        return DB::table('finance_worksheet_entries')
+            ->leftJoinSub($patientsByMobile, 'worksheet_patient', 'worksheet_patient.mobile', '=', 'finance_worksheet_entries.phone')
+            ->whereNull('finance_worksheet_entries.deleted_at')
+            ->selectRaw("'worksheet' as source, {$p}finance_worksheet_entries.id as row_id,
+                COALESCE({$p}finance_worksheet_entries.user_id, {$p}worksheet_patient.patient_id) as user_id,
+                {$p}finance_worksheet_entries.visit_date as paid_at,
+                ({$p}finance_worksheet_entries.amount + {$p}finance_worksheet_entries.extra_amount) as amount,
+                'payment' as kind, {$p}finance_worksheet_entries.payment_method as method_key,
+                NULL as purpose_id, NULL as appointment_id, {$p}finance_worksheet_entries.doctor_id,
+                NULL as reference, {$p}finance_worksheet_entries.description,
+                {$p}finance_worksheet_entries.patient_name, {$p}finance_worksheet_entries.phone as patient_phone");
     }
 
     private function systemQuery(): Builder
     {
         $p = DB::getTablePrefix();
+        $paidAt = Transaction::paymentDateSql(DB::connection());
 
         return DB::table('transactions')
             ->leftJoin('appointment_users', function ($join) {
@@ -43,11 +70,12 @@ class FinanceReportService
             })
             ->where('transactions.status', 1)
             ->where('transactions.total_cost', '>', 0)
-            ->selectRaw("'system' as source, {$p}transactions.id as row_id, {$p}transactions.user_id, {$p}transactions.created_at as paid_at,
-                {$p}transactions.total_cost as amount, 'payment' as kind,
+            ->selectRaw("'system' as source, {$p}transactions.id as row_id, {$p}transactions.user_id, {$paidAt} as paid_at,
+                {$p}transactions.total_cost / 10.0 as amount, 'payment' as kind,
                 CASE {$p}transactions.paid_by WHEN 1 THEN 'sys_online' WHEN 2 THEN 'sys_card_to_card' WHEN 3 THEN 'sys_by_admin' WHEN 5 THEN 'sys_wallet' ELSE 'sys_other' END as method_key,
                 NULL as purpose_id, {$p}appointment_users.id as appointment_id, {$p}appointment_users.doctor_id as doctor_id,
-                {$p}transactions.transaction_code as reference, NULL as description");
+                {$p}transactions.transaction_code as reference, NULL as description,
+                NULL as patient_name, NULL as patient_phone");
     }
 
     /** patients whose name or mobile contains the term */
@@ -67,22 +95,24 @@ class FinanceReportService
     /** the unified rows with the filters applied; select / group / order is up to the caller */
     public function query(array $filters = []): Builder
     {
-        $source = $filters['source'] ?? null;
+        $source = $filters['source'] ?? '';
         $union = null;
-        if ($source !== 'system') {
-            $union = $this->manualQuery();
-        }
-        if ($source !== 'manual') {
-            $union = $union ? $union->unionAll($this->systemQuery()) : $this->systemQuery();
+        foreach (['manual' => 'manualQuery', 'system' => 'systemQuery', 'worksheet' => 'worksheetQuery'] as $key => $method) {
+            if (! in_array($source, ['manual', 'system', 'worksheet'], true) || $source === $key) {
+                $union = $union ? $union->unionAll($this->{$method}()) : $this->{$method}();
+            }
         }
 
         $query = DB::query()->fromSub($union, 'u');
+        if ($filters['invalid_range'] ?? false) {
+            $query->whereRaw('1 = 0');
+        }
 
         if (! empty($filters['from'])) {
-            $query->where('paid_at', '>=', $filters['from'] . ' 00:00:00');
+            $query->where('paid_at', '>=', $filters['from']);
         }
         if (! empty($filters['to'])) {
-            $query->where('paid_at', '<=', $filters['to'] . ' 23:59:59');
+            $query->where('paid_at', '<', \Carbon\CarbonImmutable::parse($filters['to'])->addDay()->toDateString());
         }
         if (! empty($filters['user_id'])) {
             $query->where('user_id', $filters['user_id']);
@@ -110,10 +140,11 @@ class FinanceReportService
     {
         return $this->query($filters)->selectRaw("
                 COUNT(*) as rows_count,
-                COUNT(DISTINCT user_id) as patients,
+                COUNT(DISTINCT COALESCE(user_id, patient_phone, patient_name)) as patients,
                 COALESCE(SUM(amount), 0) as net,
                 COALESCE(SUM(CASE WHEN source = 'system' THEN amount ELSE 0 END), 0) as system_total,
                 COALESCE(SUM(CASE WHEN source = 'manual' AND kind = 'payment' THEN amount ELSE 0 END), 0) as manual_total,
+                COALESCE(SUM(CASE WHEN source = 'worksheet' THEN amount ELSE 0 END), 0) as worksheet_total,
                 COALESCE(SUM(CASE WHEN kind = 'refund' THEN -amount ELSE 0 END), 0) as refund_total
             ")->first();
     }
@@ -123,10 +154,11 @@ class FinanceReportService
         return (object) [
             'rows' => (int) $row->rows_count,
             'patients' => (int) $row->patients,
-            'net' => (int) $row->net,
-            'system' => (int) $row->system_total,
-            'manual' => (int) $row->manual_total,
-            'refund' => (int) $row->refund_total,
+            'net' => 0 + $row->net,
+            'system' => 0 + $row->system_total,
+            'manual' => 0 + $row->manual_total,
+            'worksheet' => 0 + $row->worksheet_total,
+            'refund' => 0 + $row->refund_total,
         ];
     }
 
@@ -146,7 +178,7 @@ class FinanceReportService
         $methodLabels = FinancePaymentMethod::reportLabels();
         $byMethod = $base()->selectRaw('method_key, COUNT(*) as count, SUM(amount) as total')
             ->groupBy('method_key')->orderByDesc('total')->get()
-            ->map(fn ($r) => (object) ['key' => $r->method_key, 'label' => $methodLabels[$r->method_key] ?? $r->method_key, 'count' => (int) $r->count, 'total' => (int) $r->total]);
+            ->map(fn ($r) => (object) ['key' => $r->method_key, 'label' => $methodLabels[$r->method_key] ?? $r->method_key, 'count' => (int) $r->count, 'total' => 0 + $r->total]);
 
         $purposeTitles = FinancePaymentPurpose::pluck('title', 'id');
         $byPurpose = $base()->selectRaw('purpose_id, source, COUNT(*) as count, SUM(amount) as total')
@@ -155,38 +187,46 @@ class FinanceReportService
                 'key' => $r->purpose_id,
                 'label' => $r->purpose_id
                     ? ($purposeTitles[$r->purpose_id] ?? 'نامشخص')
-                    : ($r->source === 'system' ? 'پرداخت سیستمی (نوبت)' : 'ثبت دستی بدون دلیل مشخص'),
+                    : match ($r->source) {
+                        'system' => 'پرداخت سیستمی (نوبت)',
+                        'worksheet' => 'کاربرگ مالی',
+                        default => 'ثبت دستی بدون دلیل مشخص',
+                    },
                 'count' => (int) $r->count,
-                'total' => (int) $r->total,
+                'total' => 0 + $r->total,
             ]);
 
         $byDay = $base()->selectRaw('DATE(paid_at) as day, COUNT(*) as count, SUM(amount) as total')
             ->groupBy('day')->orderBy('day')->get()
-            ->map(fn ($r) => (object) ['day' => $r->day, 'count' => (int) $r->count, 'total' => (int) $r->total]);
+            ->map(fn ($r) => (object) ['day' => $r->day, 'count' => (int) $r->count, 'total' => 0 + $r->total]);
 
         $doctorRows = $base()->selectRaw('doctor_id, COUNT(*) as count, SUM(amount) as total')
             ->groupBy('doctor_id')->orderByDesc('total')->get();
         $doctors = User::whereIn('id', $doctorRows->pluck('doctor_id')->filter())->get()->keyBy('id');
         $byDoctor = $doctorRows->map(fn ($r) => (object) [
             'key' => $r->doctor_id,
-            'label' => $r->doctor_id ? ($doctors[$r->doctor_id]?->fullName ?: 'نامشخص') : 'بدون پزشک',
+            'label' => $r->doctor_id ? (($doctors[$r->doctor_id] ?? null)?->fullName ?: 'نامشخص') : 'بدون پزشک',
             'count' => (int) $r->count,
-            'total' => (int) $r->total,
+            'total' => 0 + $r->total,
         ]);
 
-        $topRows = $base()->selectRaw('user_id, COUNT(*) as count, SUM(amount) as total')
-            ->groupBy('user_id')->orderByDesc('total')->limit($topPatients)->get();
+        $topRows = $base()->selectRaw('MIN(user_id) as user_id, MAX(patient_name) as patient_name, MAX(patient_phone) as patient_phone, COUNT(*) as count, SUM(amount) as total')
+            ->groupByRaw('COALESCE(user_id, patient_phone, patient_name)')->orderByDesc('total')->limit($topPatients)->get();
         $patients = User::whereIn('id', $topRows->pluck('user_id'))->get()->keyBy('id');
         $top = $topRows->map(fn ($r) => (object) [
             'user_id' => $r->user_id,
-            'name' => $patients[$r->user_id]?->fullName ?: ($patients[$r->user_id]?->mobile ?? 'کاربر حذف شده'),
+            'name' => ($patients[$r->user_id] ?? null)?->fullName ?: (($patients[$r->user_id] ?? null)?->mobile ?? $r->patient_name ?? $r->patient_phone ?? 'کاربر حذف شده'),
             'count' => (int) $r->count,
-            'total' => (int) $r->total,
+            'total' => 0 + $r->total,
         ]);
 
         return [
             'totals' => $this->formatTotals($totals),
             'byMethod' => $byMethod,
+            'bySource' => $base()->selectRaw('source, COUNT(*) as count, SUM(amount) as total')->groupBy('source')->orderByDesc('total')->get()
+                ->map(fn ($row) => (object) ['key' => $row->source, 'label' => match ($row->source) {
+                    'worksheet' => 'کاربرگ مالی', 'system' => 'پرداخت سیستمی', default => 'پرداخت دستی پیشین',
+                }, 'count' => (int) $row->count, 'total' => 0 + $row->total]),
             'byPurpose' => $byPurpose,
             'byDay' => $byDay,
             'byDoctor' => $byDoctor,
@@ -198,13 +238,16 @@ class FinanceReportService
     public function patientsQuery(array $filters = []): Builder
     {
         return $this->query($filters)->selectRaw("
-                user_id,
+                MIN(user_id) as user_id,
+                MAX(patient_name) as patient_name,
+                MAX(patient_phone) as patient_phone,
                 COUNT(*) as payments_count,
                 COALESCE(SUM(CASE WHEN source = 'system' THEN amount ELSE 0 END), 0) as system_total,
                 COALESCE(SUM(CASE WHEN source = 'manual' AND kind = 'payment' THEN amount ELSE 0 END), 0) as manual_total,
+                COALESCE(SUM(CASE WHEN source = 'worksheet' THEN amount ELSE 0 END), 0) as worksheet_total,
                 COALESCE(SUM(CASE WHEN kind = 'refund' THEN -amount ELSE 0 END), 0) as refund_total,
                 COALESCE(SUM(amount), 0) as net,
                 MAX(paid_at) as last_paid_at
-            ")->groupBy('user_id');
+            ")->groupByRaw('COALESCE(user_id, patient_phone, patient_name)');
     }
 }

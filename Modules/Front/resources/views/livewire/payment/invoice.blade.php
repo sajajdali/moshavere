@@ -33,11 +33,11 @@
                         <h4 class="d-flex flex-column">
                             @if (isset($transaction->discount) && $transaction->discount != 0)
                                 <del class="text-danger mb-1">
-                                    {{ $transaction->cost }} تومان
+                                    {{ \App\Support\Toman::format(\App\Support\Toman::fromRials((int) $transaction->cost)) }} تومان
                                 </del>
                             @endif
                             <span>
-                                {{ number_format($transaction->total_cost) }} تومان
+                                {{ \App\Support\Toman::format(\App\Support\Toman::fromRials((int) $transaction->total_cost)) }} تومان
                             </span>
                         </h4>
                     </div>

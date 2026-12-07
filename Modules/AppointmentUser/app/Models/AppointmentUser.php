@@ -9,6 +9,8 @@ use Modules\Place\app\Models\Place;
 use Illuminate\Database\Query\Builder;
 use Modules\Front\app\Models\FeedBack;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
+use Modules\User\Enum\UserMetaEnum;
 use Modules\Service\app\Models\Service;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -23,8 +25,35 @@ use Modules\AppointmentSetting\app\Models\AppointmentSegmentItem;
 
 class AppointmentUser extends Model
 {
-
+    use \App\Traits\HasMedia;
     use HasFactory, SoftDeletes, Notifiable;
+
+    public function scopeSearchPatient(EloquentBuilder $query, string $term): EloquentBuilder
+    {
+        $parts = preg_split('/\s+/u', $term, -1, PREG_SPLIT_NO_EMPTY);
+        if (! $parts) {
+            return $query;
+        }
+        $mobile = (string) convert2english(implode('', $parts));
+
+        return $query->whereHas('user', function ($patient) use ($parts, $mobile) {
+            $patient->where(function ($match) use ($parts, $mobile) {
+                $match->where('mobile', 'like', '%'.$mobile.'%')
+                    ->orWhere(function ($names) use ($parts) {
+                        // All words must match the same patient's first or last name.
+                        foreach ($parts as $part) {
+                            $names->whereHas('metas', function ($meta) use ($part) {
+                                $meta->whereIn('meta_key', [
+                                    UserMetaEnum::FIRST_NAME,
+                                    UserMetaEnum::LAST_NAME,
+                                ])->where('meta_value', 'like', '%'.$part.'%');
+                            });
+                        }
+                    });
+            });
+        });
+    }
+
     const DETAIL_APPOINTMENT_VIA = 'appointment_via';
     const DETAIL_SURVEY = 'SURVEY';
     const DETAIL_SURVEY_FEEDBACK_FILE = 'SURVEY_FEEDBACK_FILE';

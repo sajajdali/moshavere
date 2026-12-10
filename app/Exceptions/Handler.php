@@ -4,7 +4,7 @@ namespace App\Exceptions;
 
 use Throwable;
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use App\Support\ErrorPageBranding;
 
 class Handler extends ExceptionHandler
 {
@@ -24,12 +24,16 @@ class Handler extends ExceptionHandler
     /**
      * Register the exception handling callbacks for the application.
      */
-    public function render($request, Throwable $exception)
+    protected function renderExceptionResponse($request, Throwable $exception)
     {
-        if ($exception instanceof NotFoundHttpException && !$request->expectsJson()) {
-            return response()->view('front::errors.404', [], 404);
+        $status = $this->isHttpException($exception) ? $exception->getStatusCode() : 500;
+        if (! $request->expectsJson() && ($status === 404 || $status >= 500)) {
+            return response()->view('errors.page', [
+                'status' => $status === 404 ? 404 : 500,
+                'brand' => ErrorPageBranding::resolve(),
+            ], $status, $this->isHttpException($exception) ? $exception->getHeaders() : []);
         }
 
-        return parent::render($request, $exception);
+        return parent::renderExceptionResponse($request, $exception);
     }
 }

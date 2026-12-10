@@ -169,13 +169,6 @@ $setting = [
             \Modules\Setting\Enum\SettingKeyEnum::GO_TO_PAYMENT_DIRECTLY,
         ],
     ],
-    'support' => [
-        'title' => 'پشتیبانان',
-        'icon' => 'fa fa-user',
-        'settings' => [
-            \Modules\Setting\Enum\SettingKeyEnum::SUPPORT_USER_ROLE
-        ],
-    ],
     'api' => [
         'title' => 'تنظیمات API',
         'icon' => 'fa fa-bullhorn',
@@ -225,6 +218,7 @@ $setting = [
         'disable_ui' => disableUi(),
         'icon' => 'fa fa-retweet',
         'settings' => [
+            \Modules\Setting\Enum\SettingKeyEnum::DISABLE_CONTACT_US_PAGE,
             \Modules\Setting\Enum\SettingKeyEnum::CONTACTUS_FIRST_SECTION_STATUS,
             \Modules\Setting\Enum\SettingKeyEnum::CONTACTUS_FIRST_SECTION_TITLE,
             \Modules\Setting\Enum\SettingKeyEnum::CONTACTUS_FIRST_SECTION_BODY,
@@ -237,6 +231,7 @@ $setting = [
         'title' => 'صفحه ی درباره ی ما',
         'icon' => 'fa fa-address-card-o',
         'settings' => [
+            \Modules\Setting\Enum\SettingKeyEnum::DISABLE_ABOUT_US_PAGE,
             \Modules\Setting\Enum\SettingKeyEnum::ABOUT_US_FIRST_SECTION_TITLE,
             \Modules\Setting\Enum\SettingKeyEnum::ABOUT_US_FIRST_SECTION_DESCRIPTION,
             \Modules\Setting\Enum\SettingKeyEnum::ABOUT_US_SECEND_SECTION_TITLE,

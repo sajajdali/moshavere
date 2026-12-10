@@ -171,6 +171,7 @@ class TenantAppController extends Controller
      */
     public function aboutUs(): \Illuminate\Http\JsonResponse
     {
+        abort_unless(Setting::publicPageEnabled('about'), 404);
         $settingsModel = new Setting();
         $settings = Setting::getSettingByArray([
             SettingKeyEnum::ABOUT_US_FIRST_SECTION_TITLE,
@@ -212,6 +213,7 @@ class TenantAppController extends Controller
      */
     public function contactUs(): \Illuminate\Http\JsonResponse
     {
+        abort_unless(Setting::publicPageEnabled('contact'), 404);
         return $this->ok([
             'status' => true,
             'first_section_show' => (bool) setting(SettingKeyEnum::CONTACTUS_FIRST_SECTION_STATUS),
@@ -230,6 +232,7 @@ class TenantAppController extends Controller
      */
     public function sendContactMessage(Request $request): \Illuminate\Http\JsonResponse
     {
+        abort_unless(Setting::publicPageEnabled('contact'), 404);
         $user = Auth::user();
 
         if ($user) {
@@ -287,6 +290,37 @@ class TenantAppController extends Controller
         return $this->ok([
             'status' => true,
             'services' => $services,
+        ]);
+    }
+
+    public function specialitiesIndex(): \Illuminate\Http\JsonResponse
+    {
+        $doctors = $this->bookableDoctorsQuery()->with('specialities')->get()
+            ->filter(fn (User $doctor) => $this->doctorIsBookable($doctor));
+
+        return $this->ok(['status' => true, 'specialities' => $this->clinicSpecialities($doctors)]);
+    }
+
+    public function specialityPage(Speciality $speciality): \Illuminate\Http\JsonResponse
+    {
+        abort_unless($speciality->active === \Modules\Speciality\Enum\SpecialityStatusEnum::ACTIVE, 404);
+        $doctors = $this->bookableDoctorsQuery()
+            ->whereHas('specialities', fn ($q) => $q->where('specialities.id', $speciality->id))
+            ->get()->filter(fn (User $doctor) => $this->doctorIsBookable($doctor))->values();
+
+        return $this->ok([
+            'status' => true,
+            'speciality' => [
+                'id' => $speciality->id,
+                'title' => $speciality->title,
+                'description' => $speciality->descriptionText(),
+                'description_html' => $speciality->descriptionHtml(),
+                'url' => $speciality->pagePath(),
+                'seo' => $speciality->pageSeo(),
+                'image' => $speciality->cover_image ? assetStorage($speciality->cover_image) : null,
+                'gallery' => array_map(fn ($path) => assetStorage($path), $speciality->gallery ?? []),
+            ],
+            'doctors' => $this->clinicDoctorRows($doctors),
         ]);
     }
 
@@ -2315,6 +2349,8 @@ class TenantAppController extends Controller
 
         return [
             'title' => setting(SettingKeyEnum::SITE_TITLE),
+            'aboutPageEnabled' => Setting::publicPageEnabled('about'),
+            'contactPageEnabled' => Setting::publicPageEnabled('contact'),
             'subtitle' => setting(SettingKeyEnum::SITE_SLIDER_TITLE),
             'logo' => $logo ? assetStorage($logo) : null,
             'footerDescription' => setting(SettingKeyEnum::FOOTER_DESCRIPTION),
@@ -2672,7 +2708,7 @@ class TenantAppController extends Controller
 
     private function specialities(): array
     {
-        return Speciality::query()->get()
+        return Speciality::query()->where('active', 1)->orderBy('priority')->orderBy('id')->get()
             ->map(fn ($s) => ['id' => $s->id, 'title' => $s->title])
             ->all();
     }
@@ -2732,9 +2768,12 @@ class TenantAppController extends Controller
 
     private function clinicSpecialities(\Illuminate\Support\Collection $doctors): array
     {
-        return Speciality::query()->get()->map(fn ($s) => [
+        return Speciality::query()->where('active', 1)->orderBy('priority')->orderBy('id')->get()->map(fn ($s) => [
             'id' => $s->id,
             'title' => $s->title,
+            'description' => $s->descriptionText(),
+            'url' => $s->pagePath(),
+            'image' => $s->cover_image ? assetStorage($s->cover_image) : null,
             'doctors_count' => $doctors->filter(
                 fn (User $d) => $d->specialities->contains('id', $s->id)
             )->count(),

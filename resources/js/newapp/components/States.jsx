@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import ErrorPage from './ErrorPage.jsx';
 
 /**
  * لودینگ تمام صفحه.
@@ -75,6 +76,7 @@ export function SectionLoading({ label, children }) {
 }
 
 export function ErrorBox({ error, onRetry }) {
+  if (error?.status >= 500) return <ErrorPage status={500} onRetry={onRetry} />;
   return (
     <div className="na-wrap" style={{ padding: '40px 16px' }}>
       <div className="na-card" style={{ textAlign: 'center', borderColor: 'var(--c-danger)', background: 'var(--c-danger-soft)' }}>

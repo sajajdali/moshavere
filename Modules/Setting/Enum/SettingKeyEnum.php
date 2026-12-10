@@ -236,6 +236,8 @@ enum SettingKeyEnum: int implements EnumHasNameInterface, SettingTypeInterface, 
     case NEW_TPL_DEVICE_IMAGE = 527;
     case NEW_TPL_DEPARTMENT_IMAGE = 528;
     case NEW_TPL_BOOKING_BANNER_IMAGE = 529;
+    case DISABLE_ABOUT_US_PAGE = 544;
+    case DISABLE_CONTACT_US_PAGE = 545;
 
 
 
@@ -250,6 +252,8 @@ enum SettingKeyEnum: int implements EnumHasNameInterface, SettingTypeInterface, 
     {
         return match ($this) {
             //Website setting
+            self::DISABLE_ABOUT_US_PAGE => 'غیرفعال کردن صفحه درباره ما',
+            self::DISABLE_CONTACT_US_PAGE => 'غیرفعال کردن صفحه تماس با ما',
             self::SITE_LOGO_URL => 'آدرس لوگو',
             self::SITE_TITLE => 'عنوان سایت',
             self::APPOINTMENT_STATUS => 'فعال بودن نوبت دهی',
@@ -477,6 +481,7 @@ enum SettingKeyEnum: int implements EnumHasNameInterface, SettingTypeInterface, 
     public function getDescription()
     {
         return match ($this) {
+            self::DISABLE_ABOUT_US_PAGE, self::DISABLE_CONTACT_US_PAGE => 'با فعال کردن این گزینه، دسترسی به صفحه بسته و لینک آن از منوها و فوتر سایت حذف می‌شود.',
             self::SMS_APPOINTMENT_RECEIVING_SUCCESSFUL, self::SMS_APPOINTMENT_WAITING_PAYMENT, self::SMS_APPOINTMENT_AFTER_PAYMENT => 'پارامتر ها به ترتیب به شکل زیر باشد:
             <br />  ۱ = نام کاربر
              <br/> ۲ = نام خانوادگی کاربر
@@ -579,7 +584,7 @@ enum SettingKeyEnum: int implements EnumHasNameInterface, SettingTypeInterface, 
             self::SITE_LOGO_URL, self::HEADER1_IMAGE, self::HEADER2_MOBILE_BACKGROUND_IMAGE => SettingTypeEnum::IMAGE,
             self::FAVICON_16, self::FAVICON_32, self::FAVICON_APPLE_TOUCH => SettingTypeEnum::IMAGE,
             self::APPOINTMENT_MODE => SettingTypeEnum::SELECT,
-            self::USE_NEW_TEMPLATE => SettingTypeEnum::CHECK,
+            self::USE_NEW_TEMPLATE, self::DISABLE_ABOUT_US_PAGE, self::DISABLE_CONTACT_US_PAGE => SettingTypeEnum::CHECK,
             self::NEW_TPL_PRIMARY_DOCTOR => SettingTypeEnum::SELECT,
             self::NEW_TPL_HERO_DESCRIPTION, self::NEW_TPL_DOCTOR_EDUCATION,
             self::NEW_TPL_DEVICES_DESCRIPTION => SettingTypeEnum::TEXTAREA,

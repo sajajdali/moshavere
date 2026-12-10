@@ -25,6 +25,7 @@ class ContactUsLivewire extends Component
 
     public function sendSupportMessage()
     {
+        abort_unless(\Modules\Setting\Entities\Setting::publicPageEnabled('contact'), 404);
         
         if (auth()->check()) {
             $rules = [
@@ -56,6 +57,7 @@ class ContactUsLivewire extends Component
     }
     public function mount()
     {
+        abort_unless(\Modules\Setting\Entities\Setting::publicPageEnabled('contact'), 404);
         $this->fetchData['first_section_show']    = setting(SettingKeyEnum::CONTACTUS_FIRST_SECTION_STATUS);
         $this->fetchData['first_section_title']   = setting(SettingKeyEnum::CONTACTUS_FIRST_SECTION_TITLE);
         $this->fetchData['first_section_body']    = setting(SettingKeyEnum::CONTACTUS_FIRST_SECTION_BODY);

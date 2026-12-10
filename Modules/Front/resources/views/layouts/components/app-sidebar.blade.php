@@ -4,12 +4,12 @@
         <li class="sidebar__menu-item">
             <a href="{{ route('front.homePage') }}">صفحه اصلی</a>
         </li>
-        @if (settingVfc($settingValues, Modules\Setting\Enum\SettingKeyEnum::SHOW_ABOUT_US_MENU_BUTTON))
+        @if (\Modules\Setting\Entities\Setting::publicPageEnabled('about') && settingVfc($settingValues, Modules\Setting\Enum\SettingKeyEnum::SHOW_ABOUT_US_MENU_BUTTON))
             <li class="sidebar__menu-item">
                 <a href="{{ route('front.aboutUs') }}">درباره ما</a>
             </li>
         @endif
-        @if (settingVfc($settingValues, Modules\Setting\Enum\SettingKeyEnum::ENABLE_CONTACT_US_MENU))
+        @if (\Modules\Setting\Entities\Setting::publicPageEnabled('contact') && settingVfc($settingValues, Modules\Setting\Enum\SettingKeyEnum::ENABLE_CONTACT_US_MENU))
             <li class="sidebar__menu-item">
                 <a href="{{ route('front.contactUs') }}">ارتباط با ما</a>
             </li>

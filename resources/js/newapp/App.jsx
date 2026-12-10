@@ -19,6 +19,8 @@ import Feedback from './pages/Feedback.jsx';
 import ServicePage from './pages/ServicePage.jsx';
 import ServicesPage from './pages/ServicesPage.jsx';
 import NotFound from './pages/NotFound.jsx';
+import SpecialityPage from './pages/SpecialityPage.jsx';
+import SpecialitiesPage from './pages/SpecialitiesPage.jsx';
 
 export default function App({ bootstrap }) {
   return (
@@ -39,10 +41,13 @@ export default function App({ bootstrap }) {
                 <Route path="/search" element={<Search />} />
                 <Route path="/feedback/:code" element={<Feedback />} />
                 <Route path="/services" element={<ServicesPage />} />
+                <Route path="/specialities" element={<SpecialitiesPage />} />
+                <Route path="/speciality/:id" element={<SpecialityPage />} />
+                <Route path="/speciality/:id/:slug" element={<SpecialityPage />} />
                 <Route path="/service/:id" element={<ServicePage />} />
                 <Route path="/service/:id/:name" element={<ServicePage />} />
-                <Route path="/aboutus" element={<AboutUs />} />
-                <Route path="/contact-us" element={<ContactUs />} />
+                <Route path="/aboutus" element={bootstrap?.site?.aboutPageEnabled === false ? <NotFound /> : <AboutUs />} />
+                <Route path="/contact-us" element={bootstrap?.site?.contactPageEnabled === false ? <NotFound /> : <ContactUs />} />
                 {/* بخش دوم (نام پزشک) اختیاری است تا لینک های قدیمی هم کار کنند */}
                 <Route path="/doctor/:id" element={<DoctorProfile />} />
                 <Route path="/doctor/:id/:name" element={<DoctorProfile />} />

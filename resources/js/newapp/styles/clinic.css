@@ -180,6 +180,7 @@
 .cl-richtext > :first-child { margin-top: 0; }
 .cl-richtext > :last-child { margin-bottom: 0; }
 .cl-richtext p { margin: 0 0 12px; }
+.cl-richtext img { max-width: 100%; height: auto; border-radius: 10px; }
 .cl-richtext h2, .cl-richtext h3, .cl-richtext h4 { color: var(--c-ink); line-height: 1.6; margin: 22px 0 10px; }
 .cl-richtext h2 { font-size: 20px; }
 .cl-richtext h3 { font-size: 17px; }

@@ -26,6 +26,8 @@ function Header({ onBook }) {
   const title = site?.title || 'نوبت دهی';
   const logo = images?.clinic_logo || site?.logo;
   const cls = imageHeader ? 'cl-header cl-header--image' : 'cl-header';
+  const navItems = NAV.filter((item) => (item.href !== '#about' || site?.aboutPageEnabled !== false)
+    && (item.href !== '#contact' || site?.contactPageEnabled !== false));
 
   return (
     <header className={cls} style={imageHeader ? { backgroundImage: `linear-gradient(180deg, rgba(9,34,36,.86), rgba(12,48,50,.72)), url(${images.hero})` } : undefined}>
@@ -41,7 +43,7 @@ function Header({ onBook }) {
         </a>
 
         <nav className="cl-nav na-show-desk">
-          {NAV.map((n) => <a key={n.href} href={n.href}>{n.label}</a>)}
+          {navItems.map((n) => <a key={n.href} href={n.href}>{n.label}</a>)}
         </nav>
 
         <div className="cl-actions na-show-desk">
@@ -70,7 +72,7 @@ function Header({ onBook }) {
 
       {open && (
         <nav className="cl-mobile-nav na-hide-desk">
-          {NAV.map((n) => <a key={n.href} href={n.href} onClick={() => setOpen(false)}>{n.label}</a>)}
+          {navItems.map((n) => <a key={n.href} href={n.href} onClick={() => setOpen(false)}>{n.label}</a>)}
           <div className="cl-mobile-nav__row">
             {user
               ? <Link to="/profile" onClick={() => setOpen(false)} className="cl-btn-outline">نوبت‌های من</Link>
@@ -215,17 +217,20 @@ export default function ClinicHome({ data, onBook, province, onProvinceChange })
 
         {activeSpecs.length > 0 && (
           <section id="specialties" className="cl-wrap cl-section">
-            <h2 className="cl-h2">تخصص‌های پرکاربرد</h2>
+            <div className="cl-section__head">
+              <h2 className="cl-h2">تخصص‌های پرکاربرد</h2>
+              <Link to="/specialities" className="cl-link">همه تخصص‌ها</Link>
+            </div>
             <p className="cl-sub">یک تخصص را انتخاب کنید تا پزشکان و نزدیک‌ترین زمان‌های آزاد آن را ببینید.</p>
             <div className="cl-spec-grid">
               {activeSpecs.map((s) => {
                 const list = doctors.filter((d) => (d.speciality_ids ?? []).includes(s.id));
                 return (
-                  <a key={s.id} href="#doctors" className="cl-spec" onClick={(e) => { e.preventDefault(); pick(s.id); }}>
+                  <Link key={s.id} to={s.url || `/speciality/${s.id}`} className="cl-spec">
                     <span className="cl-spec__mark">{s.title.trim().charAt(0)}</span>
                     <strong>{s.title}</strong>
                     <span className="cl-spec__meta">{fa(s.doctors_count ?? list.length)} پزشک · {nextLabel(soonest(list))}</span>
-                  </a>
+                  </Link>
                 );
               })}
             </div>

@@ -76,6 +76,9 @@ Route::middleware(['web'])->group(function () {
     })->whereNumber('doctor_id');
     Route::get('/', NewAppController::class)->name('front.homePage');
     Route::get('/search', NewAppController::class)->name('front.searchPage');
+    Route::get('/specialities', NewAppController::class)->name('front.specialities.index');
+    Route::get('/services', NewAppController::class)->name('front.services.index');
+    Route::get('/speciality/{speciality}/{slug?}', NewAppController::class)->whereNumber('speciality')->name('front.specialities.show');
     Route::get('/login', NewAppController::class)->name('front.login.user');
     Route::get('/aboutus', NewAppController::class)->name('front.aboutUs');
     Route::get('/contact-us', NewAppController::class)->name('front.contactUs');
@@ -95,13 +98,13 @@ Route::middleware(['web'])->group(function () {
 });
 
 /*
- * هر مسیر دیگری هم به اپ React می رسد تا مسیریابی سمت مرورگر کار کند.
+ * مسیر ناشناخته، صفحه خطای ۴۰۴ را با وضعیت HTTP درست نمایش می‌دهد.
  * الگوی زیر مسیرهای admin، api، livewire و فایل های استاتیک را کنار می گذارد
  * تا پنل مدیریت و درخواست های داخلی دست نخورده بمانند.
  * لینک های کوتاه پیامک (/s/{code} در routes/tenant.php) هم نباید اینجا گرفته شوند؛
  * وگرنه middleware «غیر فعال سازی ui برای بیماران» بیمار را به صفحه ورود میفرستد.
  */
 Route::middleware(['web'])
-    ->get('/{any}', NewAppController::class)
+    ->get('/{any}', fn () => abort(404))
     ->where('any', '^(?!admin|api|livewire|storage|build|assets|vendor|_debugbar|s(?:/|$)).*$');
 

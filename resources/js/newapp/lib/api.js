@@ -142,6 +142,8 @@ export class ApiError extends Error {
 
 export const api = {
   bootstrap: () => request('/bootstrap'),
+  specialities: () => request('/specialities'),
+  speciality: (id) => request('/speciality/' + encodeURIComponent(id)),
   home: (params) => request('/home' + (params && Object.keys(params).length ? '?' + qs(params) : '')),
   aboutUs: () => request('/about-us'),
   contactUs: () => request('/contact-us'),

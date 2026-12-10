@@ -35,6 +35,7 @@ class AboutUsLiveWire extends Component
 
     public function mount()
     {
+        abort_unless(Setting::publicPageEnabled('about'), 404);
         if (config('app.without_cache')) {
             $this->fetchData['comments'] = Comment::where('status', CommentStatusEnum::ACCEPTED)->where('show_in_homePage', CommentShowHomePage::SHOW)->get()->take(4);
             $this->fetchData['EmergencyDoctors'] = User::emergencyDoctors()->get()->filter(function ($doc) {

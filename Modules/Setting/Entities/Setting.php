@@ -36,6 +36,16 @@ class Setting extends Model
         return config('setting.setting');
     }
 
+    public static function publicPageEnabled(string $page): bool
+    {
+        $key = match ($page) {
+            'about' => SettingKeyEnum::DISABLE_ABOUT_US_PAGE,
+            'contact' => SettingKeyEnum::DISABLE_CONTACT_US_PAGE,
+        };
+
+        return ! filter_var(setting($key), FILTER_VALIDATE_BOOL);
+    }
+
     public static function setVal(int $key, $value): void
     {
         $settingMetaKey = SettingKeyEnum::tryFrom($key);

@@ -23,14 +23,16 @@ export function Header({ doctor, sections, onBook } = {}) {
     { to: '/', label: 'خانه' },
     { to: '/search', label: 'پزشکان' },
     { to: '/services', label: 'خدمات' },
-    { to: '/aboutus', label: 'درباره ما' },
-    { to: '/contact-us', label: 'تماس با ما' },
+    { to: '/specialities', label: 'تخصص‌ها' },
+    ...(site?.aboutPageEnabled === false ? [] : [{ to: '/aboutus', label: 'درباره ما' }]),
+    ...(site?.contactPageEnabled === false ? [] : [{ to: '/contact-us', label: 'تماس با ما' }]),
     ...(user ? [{ to: '/profile', label: 'نوبت های من' }] : []),
   ];
   const title = doctor?.name || site?.title || 'نوبت دهی';
   const subtitle = doctor?.specialty || site?.subtitle;
   const logo = doctor ? (images?.doctor_avatar || doctor.avatar || site?.logo) : site?.logo;
-  const sectionLinks = sections?.map((section) => section.booking
+  const sectionLinks = sections?.filter((section) => (section.id !== 'about' || site?.aboutPageEnabled !== false)
+    && (section.id !== 'contact' || site?.contactPageEnabled !== false)).map((section) => section.booking
     ? <button key={section.id} type="button" className="sd-nav-link" onClick={() => { setOpen(false); onBook(); }}>{section.label}</button>
     : <a key={section.id} className="sd-nav-link" href={'#' + section.id} onClick={() => setOpen(false)}>{section.label}</a>);
 
@@ -133,8 +135,9 @@ export function Footer({ singleDoctor = false, onBook, contact } = {}) {
               <button type="button" className="sd-footer-book" onClick={onBook}>نوبت‌دهی</button>
             </> : <Link to="/search">پزشکان</Link>}
             <Link to="/services">خدمات</Link>
-            <Link to="/aboutus">درباره ما</Link>
-            <Link to="/contact-us">تماس با ما</Link>
+            <Link to="/specialities">تخصص‌ها</Link>
+            {site?.aboutPageEnabled !== false && <Link to="/aboutus">درباره ما</Link>}
+            {site?.contactPageEnabled !== false && <Link to="/contact-us">تماس با ما</Link>}
             <Link to="/profile">نوبت های من</Link>
           </div>
         </div>
@@ -144,7 +147,7 @@ export function Footer({ singleDoctor = false, onBook, contact } = {}) {
             <strong style={{ display: 'block', fontSize: 14, marginBottom: 8 }}>تماس</strong>
             <div className="sd-contact-links">
               {phones.map((phone, i) => <a key={i} href={'tel:' + toEnDigits(phone).replace(/[^+\d]/g, '')}><bdi>{fa(phone)}</bdi></a>)}
-              <a href="#contact">آدرس و ساعات کاری مطب</a>
+              {site?.contactPageEnabled !== false && <a href="#contact">آدرس و ساعات کاری مطب</a>}
             </div>
           </div>
         )}

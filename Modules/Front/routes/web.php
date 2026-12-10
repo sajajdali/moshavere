@@ -15,6 +15,13 @@ use Modules\Front\Http\Controllers\FrontController;
 */
 
 Route::group([], function () {
+    Route::get('/preview/errors/{status}', function (string $status) {
+        return response()->view('errors.page', [
+            'status' => (int) $status,
+            'brand' => \App\Support\ErrorPageBranding::resolve(),
+        ])->header('Cache-Control', 'no-store');
+    })->where('status', '404|500')->name('front.errors.preview');
+
     Route::get('/payment/saman/{token}', function ($token) {
         return view('payment.saman-form', ['token' => $token]);
     })->name('payment.saman.form');

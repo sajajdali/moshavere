@@ -26,12 +26,12 @@
                                 <a href="{{ route('front.searchPage', ['query' => 'پزشکان']) }}">لیست پزشکان</a>
                             </li>
                         @endif
-                        @if (settingVfc($settingValues, Modules\Setting\Enum\SettingKeyEnum::ENABLE_CONTACT_US_MENU))
+                        @if (\Modules\Setting\Entities\Setting::publicPageEnabled('contact') && settingVfc($settingValues, Modules\Setting\Enum\SettingKeyEnum::ENABLE_CONTACT_US_MENU))
                             <li class="navbar__menu-item">
                                 <a href="{{ route('front.contactUs') }}">ارتباط با ما</a>
                             </li>
                         @endif
-                        @if (settingVfc($settingValues, Modules\Setting\Enum\SettingKeyEnum::SHOW_ABOUT_US_MENU_BUTTON))
+                        @if (\Modules\Setting\Entities\Setting::publicPageEnabled('about') && settingVfc($settingValues, Modules\Setting\Enum\SettingKeyEnum::SHOW_ABOUT_US_MENU_BUTTON))
                             <li class="navbar__menu-item">
                                 <a href="{{ route('front.aboutUs') }}">درباره ما</a>
                             </li>

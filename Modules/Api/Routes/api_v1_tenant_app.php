@@ -23,6 +23,8 @@ Route::prefix('tenant')->group(function () {
         ->middleware('throttle:10,1');
     Route::get('search', [TenantAppController::class, 'search']);
     Route::get('services', [TenantAppController::class, 'servicesIndex']);
+    Route::get('specialities', [TenantAppController::class, 'specialitiesIndex']);
+    Route::get('speciality/{speciality}', [TenantAppController::class, 'specialityPage'])->whereNumber('speciality');
     // پزشکان ارائه دهنده یک خدمت؛ برای وقتی مودال رزرو فقط با شناسه خدمت باز می شود
     Route::get('service/{service}/doctors', [TenantAppController::class, 'serviceDoctors']);
     Route::get('doctor/{doctor}', [TenantAppController::class, 'doctor']);

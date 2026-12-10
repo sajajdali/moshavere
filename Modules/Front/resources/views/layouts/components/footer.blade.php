@@ -38,7 +38,7 @@
                         <li>
                             <a href="{{ route('front.homePage') }}">صفحه اصلی</a>
                         </li>
-                        @if(settingVfc($settingValues,\Modules\Setting\Enum\SettingKeyEnum::ENABLE_CONTACT_US_MENU))
+                        @if(\Modules\Setting\Entities\Setting::publicPageEnabled('contact') && settingVfc($settingValues,\Modules\Setting\Enum\SettingKeyEnum::ENABLE_CONTACT_US_MENU))
                             <li>
                                 <a href="{{ route('front.contactUs') }}">تماس با ما</a>
                             </li>

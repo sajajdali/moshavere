@@ -6,7 +6,27 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <title>{{ setting(\Modules\Setting\Enum\SettingKeyEnum::SITE_TITLE) ?? 'نوبت دهی' }}</title>
+    <title>{{ $seo['title'] ?? setting(\Modules\Setting\Enum\SettingKeyEnum::SITE_TITLE) ?? 'نوبت دهی' }}</title>
+    @if (!empty($seo))
+        <meta data-speciality-seo name="description" content="{{ $seo['description'] }}">
+        <meta data-speciality-seo name="robots" content="{{ $seo['robots'] }}">
+        <link data-speciality-seo rel="canonical" href="{{ $seo['canonical'] }}">
+        <meta data-speciality-seo property="og:type" content="website">
+        <meta data-speciality-seo property="og:locale" content="fa_IR">
+        <meta data-speciality-seo property="og:title" content="{{ $seo['og_title'] }}">
+        <meta data-speciality-seo property="og:description" content="{{ $seo['og_description'] }}">
+        <meta data-speciality-seo property="og:url" content="{{ $seo['url'] }}">
+        <meta data-speciality-seo name="twitter:card" content="{{ $seo['image'] ? 'summary_large_image' : 'summary' }}">
+        <meta data-speciality-seo name="twitter:title" content="{{ $seo['og_title'] }}">
+        <meta data-speciality-seo name="twitter:description" content="{{ $seo['og_description'] }}">
+        @if ($seo['image'])
+            <meta data-speciality-seo property="og:image" content="{{ $seo['image'] }}">
+            <meta data-speciality-seo property="og:image:alt" content="{{ $seo['image_alt'] }}">
+            <meta data-speciality-seo name="twitter:image" content="{{ $seo['image'] }}">
+            <meta data-speciality-seo name="twitter:image:alt" content="{{ $seo['image_alt'] }}">
+        @endif
+        <script data-speciality-seo type="application/ld+json">{!! json_encode($seo['structured_data'], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
+    @endif
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

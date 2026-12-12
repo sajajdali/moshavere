@@ -1,7 +1,8 @@
 <div class="sar-root" dir="rtl">
     @php
         $kinds = $fetchData['appointment_kinds'] ?? [];
-        $hasOperators = isset($fetchData['operators']);
+        $isEditingTime = $editingAppointment !== null;
+        $hasOperators = !$isEditingTime && isset($fetchData['operators']);
     @endphp
 
     <div wire:ignore.self class="modal fade" id="RegistrAnAppointment" data-bs-backdrop="static"
@@ -11,7 +12,7 @@
                 <div class="sar-head">
                     <div class="sar-head-top">
                         <div class="sar-heading">
-                            <span class="sar-title" id="registrationModalTitle">ثبت نوبت</span>
+                            <span class="sar-title" id="registrationModalTitle">{{ $isEditingTime ? 'تغییر زمان نوبت' : 'ثبت نوبت' }}</span>
                             <span class="sar-when">
                                 @if ($appDate)
                                     {{ $appDate }}
@@ -25,6 +26,7 @@
                         </div>
                         <button type="button" class="sar-close" wire:click="dismisModal" data-bs-dismiss="modal" aria-label="بستن">×</button>
                     </div>
+                    @if (!$isEditingTime)
                     <div class="sar-steps" aria-label="مراحل ثبت نوبت">
                         <span class="sar-step-dot active">۱</span><span class="sar-step-label {{ $step === 1 ? 'active' : '' }}">شماره همراه مراجع</span>
                         <span class="sar-step-line"></span>
@@ -34,6 +36,7 @@
                             <span class="sar-step-dot {{ $step === 3 ? 'active' : '' }}">۳</span><span class="sar-step-label {{ $step === 3 ? 'active' : '' }}">اپراتور</span>
                         @endif
                     </div>
+                    @endif
                 </div>
 
                 <div class="sar-body">
@@ -95,14 +98,14 @@
                             $profileFields = ['first_name', 'last_name', 'national_code', 'birth_date', 'father_name', 'marital_status', 'acquaintance'];
                             $userInfoHasError = collect($profileFields)->contains(fn ($field) => $errors->has('form.'.$field));
                             $userHasProfile = isset($fetchData['user']) && collect($profileFields)->every(fn ($field) => filled($form[$field] ?? null));
-                            $userInfoOpen = ! $userHasProfile || $userInfoHasError;
+                            $userInfoOpen = !$isEditingTime && (! $userHasProfile || $userInfoHasError);
                             $birthAge = $this->birthAge();
                         @endphp
-                        @if (count($kinds) === 0)
+                        @if (!$isEditingTime && count($kinds) === 0)
                             <div class="sar-notice sar-danger" role="alert">برای این برنامه هیچ نوع نوبتی فعال نشده است. ابتدا تنظیمات نوبت را اصلاح کنید.</div>
                         @endif
 
-                        <section class="sar-section">
+                        <section class="sar-section" wire:key="appointment-user-profile-{{ $customTimeOpenCount }}">
                             <button type="button" class="sar-section-title w-100 {{ $userInfoHasError ? 'sar-has-error' : 'border-0 bg-transparent p-0' }} {{ $userInfoOpen ? '' : 'collapsed' }}"
                                 data-bs-toggle="collapse" data-bs-target="#appointment-user-details"
                                 aria-expanded="{{ $userInfoOpen ? 'true' : 'false' }}" aria-controls="appointment-user-details">
@@ -114,7 +117,7 @@
                                 <span></span>
                             </button>
                             <div id="appointment-user-details" class="collapse {{ $userInfoOpen ? 'show' : '' }}">
-                                <div class="sar-grid">
+                                <fieldset class="sar-grid border-0 p-0 m-0 w-100" @disabled($isEditingTime)>
                                     <label class="sar-field" for="appointment-first-name"><span class="sar-label">نام کاربر <b style="color:#d92d20">*</b></span><input type="text" class="sar-input @error('form.first_name') is-invalid @enderror" id="appointment-first-name" wire:model="form.first_name">@error('form.first_name')<span class="sar-error">{{ $message }}</span>@enderror</label>
                                     <label class="sar-field" for="appointment-last-name"><span class="sar-label">نام خانوادگی <b style="color:#d92d20">*</b></span><input type="text" class="sar-input @error('form.last_name') is-invalid @enderror" id="appointment-last-name" wire:model="form.last_name">@error('form.last_name')<span class="sar-error">{{ $message }}</span>@enderror</label>
                                     <label class="sar-field" for="appointment-mobile-registration"><span class="sar-label">شماره موبایل</span><input type="text" class="sar-input" id="appointment-mobile-registration" dir="ltr" value="{{ $form['number'] ?? '' }}" disabled></label>
@@ -125,7 +128,7 @@
                                     <label class="sar-field" for="appointment-age"><span class="sar-label">سن</span><input type="text" class="sar-input" id="appointment-age" value="{{ $birthAge !== null ? $birthAge.' سال' : '' }}" placeholder="از روی تاریخ تولد محاسبه می‌شود" disabled></label>
                                     <label class="sar-field" for="appointment-marital-status"><span class="sar-label">وضعیت تأهل <b style="color:#d92d20">*</b></span><select class="sar-select @error('form.marital_status') is-invalid @enderror" id="appointment-marital-status" wire:model="form.marital_status"><option value="">انتخاب کنید...</option>@foreach (\Modules\AppointmentUser\Livewire\Admin\AddAppointment\Modal\SpecificDayAppointmentRegistrationModal::MARITAL_STATUSES as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach</select>@error('form.marital_status')<span class="sar-error">{{ $message }}</span>@enderror</label>
                                     <label class="sar-field" for="appointment-acquaintance"><span class="sar-label">نحوه آشنایی با مرکز <b style="color:#d92d20">*</b></span><select class="sar-select @error('form.acquaintance') is-invalid @enderror" id="appointment-acquaintance" wire:model="form.acquaintance"><option value="">انتخاب کنید...</option>@foreach (\Modules\AppointmentUser\Livewire\Admin\AddAppointment\Modal\SpecificDayAppointmentRegistrationModal::ACQUAINTANCE_OPTIONS as $label)<option value="{{ $label }}">{{ $label }}</option>@endforeach</select>@error('form.acquaintance')<span class="sar-error">{{ $message }}</span>@enderror</label>
-                                </div>
+                                </fieldset>
                             </div>
                         </section>
 
@@ -135,9 +138,9 @@
                                 {{-- 24-hour time fields: a native type="time" input shows AM/PM on 12-hour locales.
                                      Type HH:MM (auto-formatted) or tap an hour / minute in the popup. --}}
                                 <style>
-                                    .sar-tp{position:relative}
+                                    .sar-tp{position:relative;align-self:start}
                                     .sar-tp-input{text-align:center;letter-spacing:2px;font-variant-numeric:tabular-nums;direction:ltr}
-                                    .sar-tp-pop{position:absolute;top:calc(100% + 6px);inset-inline:0;z-index:30;padding:12px;border:1px solid #e0e3e8;border-radius:12px;background:#fff;box-shadow:0 10px 30px rgba(20,23,28,.14);direction:ltr}
+                                    .sar-tp-pop{position:relative;z-index:30;padding:12px;border:1px solid #e0e3e8;border-radius:12px;background:#fff;box-shadow:0 10px 30px rgba(20,23,28,.14);direction:ltr}
                                     .sar-tp-cap{margin:0 0 6px;font-size:11.5px;color:#6b7280;direction:rtl;text-align:right}
                                     .sar-tp-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-bottom:10px}
                                     .sar-tp-grid:last-child{margin-bottom:0}
@@ -206,6 +209,7 @@
                             </div>
                         </section>
 
+                        @if (!$isEditingTime)
                         <section class="sar-section">
                             <div class="sar-section-title"><strong>نوع نوبت</strong><span></span></div>
                             <div class="sar-choices">
@@ -254,6 +258,7 @@
                             <div class="sar-section-title"><strong>توضیحات</strong><span></span></div>
                             <label class="sar-field" for="appointment-description"><span class="sar-label">توضیحات نوبت</span><textarea class="sar-textarea" id="appointment-description" rows="3" wire:model="form.description" placeholder="مثلاً: معرفی‌شده از بخش داخلی"></textarea></label>
                         </section>
+                        @endif
                     @elseif ($step === 3)
                         <section class="sar-section">
                             <div class="sar-section-title"><strong>اپراتور نوبت</strong><span></span></div>
@@ -272,13 +277,13 @@
                 </div>
 
                 <div class="sar-foot">
-                    @if (in_array($step, [2, 3], true))
+                    @if (!$isEditingTime && in_array($step, [2, 3], true))
                         <button type="button" class="sar-button sar-secondary sar-back" wire:click="privousStep" wire:loading.attr="disabled" wire:target="privousStep"><i class="fa fa-angle-right" aria-hidden="true"></i><span>مرحله قبل</span></button>
                     @endif
                     <div class="sar-foot-actions">
                         <button type="button" class="sar-button sar-primary" wire:click="numberSet" wire:loading.attr="disabled" wire:target="numberSet"
-                            @disabled($step === 2 && count($kinds) === 0)>
-                            <span wire:loading.remove wire:target="numberSet">@if ($step === 1) ادامه @elseif($step === 4) بله، ثبت شود @else ثبت نوبت @endif</span>
+                            @disabled(!$isEditingTime && $step === 2 && count($kinds) === 0)>
+                            <span wire:loading.remove wire:target="numberSet">@if ($isEditingTime) ثبت تغییر زمان @elseif ($step === 1) ادامه @elseif($step === 4) بله، ثبت شود @else ثبت نوبت @endif</span>
                             <span class="spinner-border spinner-border-sm sar-loading" wire:loading wire:target="numberSet" role="status" aria-hidden="true"></span>
                         </button>
                         <button type="button" class="sar-button sar-secondary" wire:click="dismisModal" data-bs-dismiss="modal">بی‌خیال</button>

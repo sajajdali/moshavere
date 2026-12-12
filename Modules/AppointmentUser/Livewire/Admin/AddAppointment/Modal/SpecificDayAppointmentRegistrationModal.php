@@ -8,6 +8,9 @@ use Illuminate\Validation\Rule;
 use Livewire\Component;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
+use Modules\AppointmentUser\app\Models\AppointmentUser;
+use Modules\AppointmentUser\Livewire\Admin\AddAppointment\SpecificDayAvailableAppointment;
 use Modules\User\Entities\User;
 use Modules\User\Enum\UserMetaEnum;
 use Hekmatinasser\Verta\Facades\Verta;
@@ -48,6 +51,43 @@ class SpecificDayAppointmentRegistrationModal extends Component
     public $appDate;
     public $segmentId;
     public string $patientSearch = '';
+    #[Locked]
+    public ?AppointmentUser $editingAppointment = null;
+    public int $customTimeOpenCount = 0;
+
+    #[On('openCustomAppointmentTime')]
+    public function openCustomAppointmentTime($newDate)
+    {
+        abort_unless($this->editingAppointment, 403);
+        $this->authorize('update', $this->editingAppointment);
+        $this->resetValidation();
+        $this->form = $this->defaultForm();
+        $this->fetchData['user'] = $this->editingAppointment->user;
+        $this->form['number'] = $this->fetchData['user']->mobile;
+        $this->fillUserInputs();
+        $this->appDate = $newDate;
+        $this->step = 2;
+        $this->customTimeOpenCount++;
+        $this->dispatch('lunchRegisterModal');
+    }
+
+    private function submitCustomAppointmentTime()
+    {
+        $this->authorize('update', $this->editingAppointment);
+        $validated = $this->validate([
+            'form.time.from' => ['required', 'date_format:H:i'],
+            'form.time.until' => ['required', 'date_format:H:i', 'after:form.time.from'],
+        ], [
+            'form.time.from.date_format' => 'ساعت شروع معتبر نیست.',
+            'form.time.until.date_format' => 'ساعت پایان معتبر نیست.',
+            'form.time.until.after' => 'ساعت پایان باید بعد از ساعت شروع باشد.',
+        ]);
+
+        $this->dispatch('customAppointmentTimeSelected',
+            from: $validated['form']['time']['from'],
+            until: $validated['form']['time']['until'],
+        )->to(SpecificDayAvailableAppointment::class);
+    }
 
     /** فیلدهای پرونده مراجع که پیش از ثبت نوبت باید کامل باشند. */
     private const PROFILE_FIELDS = ['national_code', 'birth_date', 'father_name', 'marital_status', 'acquaintance'];
@@ -135,6 +175,9 @@ class SpecificDayAppointmentRegistrationModal extends Component
     }
     public function privousStep()
     {
+        if ($this->editingAppointment) {
+            return;
+        }
         if ($this->step === 3) {
             $this->step = 2;
 
@@ -156,6 +199,9 @@ class SpecificDayAppointmentRegistrationModal extends Component
     }
     public function numberSet()
     {
+        if ($this->editingAppointment) {
+            return $this->submitCustomAppointmentTime();
+        }
 
         if ($this->step == 1) {
             $this->findeOrCreateUser();
@@ -385,6 +431,9 @@ class SpecificDayAppointmentRegistrationModal extends Component
 
     public function storeAppointmentByAdmin()
     {
+        if ($this->editingAppointment) {
+            return $this->submitCustomAppointmentTime();
+        }
         $from = Carbon::createFromTimeString($this->form['time']['from']);
         $until =  Carbon::createFromTimeString($this->form['time']['until']);
         if ($from->greaterThan($until)) {

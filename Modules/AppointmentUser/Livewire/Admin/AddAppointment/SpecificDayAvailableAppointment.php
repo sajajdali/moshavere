@@ -309,6 +309,40 @@ class SpecificDayAvailableAppointment extends Component
     // opration button functions
 
     // when tracking_code is exist in url
+    #[Renderless]
+    public function openCustomAppointmentTime()
+    {
+        abort_unless($this->edited['status'] && isset($this->edited['old_app']), 403);
+        $this->authorize('update', $this->edited['old_app']);
+        $this->dispatch('openCustomAppointmentTime', newDate: verta($this->fetchData['selectedDate'])->format('Y-m-d'))
+            ->to(SpecificDayAppointmentRegistrationModal::class);
+    }
+
+    #[On('customAppointmentTimeSelected')]
+    public function changeAppointmentToCustomTime($from, $until)
+    {
+        abort_unless($this->edited['status'] && isset($this->edited['old_app']), 403);
+        $this->authorize('update', $this->edited['old_app']);
+        $this->form['customStartTime'] = $from;
+        $this->form['customEndTime'] = $until;
+
+        $validated = $this->validate([
+            'form.customStartTime' => ['required', 'date_format:H:i'],
+            'form.customEndTime' => ['required', 'date_format:H:i', 'after:form.customStartTime'],
+        ], [
+            'form.customStartTime.required' => 'ساعت شروع را وارد کنید.',
+            'form.customStartTime.date_format' => 'ساعت شروع معتبر نیست.',
+            'form.customEndTime.required' => 'ساعت پایان را وارد کنید.',
+            'form.customEndTime.date_format' => 'ساعت پایان معتبر نیست.',
+            'form.customEndTime.after' => 'ساعت پایان باید بعد از ساعت شروع باشد.',
+        ]);
+
+        return $this->changeAppointmentDate(
+            $validated['form']['customStartTime'] . ':00',
+            $validated['form']['customEndTime'] . ':00',
+        );
+    }
+
     public function changeAppointmentDate($from, $until)
     {
         $fromArray = explode(':', $from);

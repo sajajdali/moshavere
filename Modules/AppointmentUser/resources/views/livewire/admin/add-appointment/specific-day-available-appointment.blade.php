@@ -94,6 +94,10 @@
                     <button id="changeDocButton" class="sd-btn sd-btn-muted" type="button" data-bs-toggle="modal"
                         data-bs-target="#changeDocmodal">تغییر پزشک و بخش</button>
                 @endif
+                @if ($edited['status'])
+                    <button class="sd-btn sd-btn-primary" type="button" wire:click="openCustomAppointmentTime"
+                        wire:loading.attr="disabled" wire:target="openCustomAppointmentTime">تغییر زمان به ساعت دلخواه</button>
+                @endif
                 @if (!$edited['status'])
                     <button class="sd-btn sd-btn-primary" type="button" data-bs-toggle="modal"
                         wire:click="dateHasBeenChange" data-bs-target="#RegistrAnAppointment">ثبت نوبت</button>
@@ -281,6 +285,7 @@
         :serviceId="$fetchData['service']->id" :placeId="$fetchData['place']" :segmentId="$fetchData['segment']"
         :key="'change-doctor-service-' . $fetchData['appId'] . '-' . $fetchData['service']->id . '-' . $fetchData['place']" />
     <livewire:appointmentuser::admin.add-appointment.modal.specific-day-appointment-registration-modal :appId="$fetchData['appId']"
+        :editingAppointment="$edited['old_app'] ?? null"
         :appTime="$fetchData['time']" :appDate="verta($fetchData['selectedDate'])->format('Y-m-d')" :serviceId="$fetchData['service']->id" :placeId="$fetchData['place']" :segmentId="$fetchData['segment']" :key="'register-appointment-' .
             $fetchData['appId'] .
             '-' .

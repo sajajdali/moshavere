@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
+use Modules\AppointmentUser\app\Models\AppointmentUser;
+use Modules\AppointmentUser\Enum\AppointmentUserStatusEnum;
 use Modules\Finance\app\Models\FinanceWorksheetEntry;
 use Modules\Finance\Livewire\FinancialWorksheet;
 use Modules\User\Entities\User;
@@ -607,5 +609,122 @@ class FinancialWorksheetTest extends TestCase
         $component->setRange('all');
         $this->assertSame(['from' => '', 'to' => '', 'doctor_id' => '2'], $component->filter);
         $this->assertSame('همه تاریخ‌ها', $component->render()->getData()['periodLabel']);
+    }
+
+    private function createAppointmentTables(): void
+    {
+        Schema::create('appointment_users', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('user_id')->nullable();
+            $table->unsignedBigInteger('doctor_id')->nullable();
+            $table->unsignedBigInteger('service_id')->nullable();
+            $table->tinyInteger('status')->default(1);
+            $table->tinyInteger('type')->default(1);
+            $table->tinyInteger('kind')->default(1);
+            $table->time('start_time')->nullable();
+            $table->time('end_time')->nullable();
+            $table->timestamp('date_visit')->nullable();
+            $table->json('details')->nullable();
+            $table->softDeletes();
+            $table->timestamps();
+        });
+        Schema::create('services', function (Blueprint $table) {
+            $table->id();
+            $table->string('title')->nullable();
+            $table->softDeletes();
+            $table->timestamps();
+        });
+    }
+
+    public function test_create_falls_back_to_mobile_flow_when_day_has_no_appointments(): void
+    {
+        $this->createAppointmentTables();
+        Livewire::test(FinancialWorksheet::class)
+            ->call('create')
+            ->assertSet('pickingAppointment', false)
+            ->assertSet('step', 1)
+            ->assertDispatched('worksheet-modal-show')
+            ->assertSee('ثبت کاربرگ با شماره همراه');
+    }
+
+    public function test_create_opens_day_appointment_picker_and_selects_patient(): void
+    {
+        $this->createAppointmentTables();
+        DB::table('services')->insert(['id' => 1, 'title' => 'مشاوره']);
+        DB::table('appointment_users')->insert([
+            [
+                'id' => 10, 'user_id' => 4, 'doctor_id' => 2, 'service_id' => 1,
+                'status' => AppointmentUserStatusEnum::STATUS_SUCCESSFUL->value,
+                'start_time' => '09:30:00', 'date_visit' => '2026-12-06 09:30:00',
+            ],
+            [
+                'id' => 11, 'user_id' => 4, 'doctor_id' => 2, 'service_id' => 1,
+                'status' => AppointmentUserStatusEnum::STATUS_CANCEL->value,
+                'start_time' => '10:00:00', 'date_visit' => '2026-12-06 10:00:00',
+            ],
+            [
+                'id' => 12, 'user_id' => 4, 'doctor_id' => 3, 'service_id' => 1,
+                'status' => AppointmentUserStatusEnum::STATUS_SUCCESSFUL->value,
+                'start_time' => '11:00:00', 'date_visit' => '2026-12-05 11:00:00',
+            ],
+        ]);
+
+        $component = new FinancialWorksheet;
+        $component->mount();
+        $component->filter = ['from' => '1405/09/15', 'to' => '1405/09/15', 'doctor_id' => ''];
+        $component->create();
+        $this->assertTrue($component->pickingAppointment);
+        $this->assertSame([10], $component->dayAppointments()->pluck('id')->all());
+
+        $component->selectAppointment(10);
+        $this->assertFalse($component->pickingAppointment);
+        $this->assertSame(2, $component->step);
+        $this->assertSame(4, $component->patientId);
+        $this->assertSame('2', (string) $component->form['doctor_id']);
+        $this->assertSame('علی رضایی', $component->form['patient_name']);
+        $this->assertSame('09121234567', $component->resolvedMobile);
+
+        $component->previousStep();
+        $this->assertTrue($component->pickingAppointment);
+        $this->assertSame(1, $component->step);
+
+        $component->continueWithoutAppointment();
+        $this->assertFalse($component->pickingAppointment);
+        $this->assertSame(1, $component->step);
+        $this->assertNull($component->patientId);
+    }
+
+    public function test_appointment_picker_respects_doctor_filter_and_manual_fallback(): void
+    {
+        $this->createAppointmentTables();
+        DB::table('appointment_users')->insert([
+            [
+                'id' => 20, 'user_id' => 4, 'doctor_id' => 2,
+                'status' => AppointmentUserStatusEnum::STATUS_ATTENDED->value,
+                'start_time' => '08:00:00', 'date_visit' => '2026-12-06 08:00:00',
+            ],
+            [
+                'id' => 21, 'user_id' => 4, 'doctor_id' => 3,
+                'status' => AppointmentUserStatusEnum::STATUS_SUCCESSFUL->value,
+                'start_time' => '09:00:00', 'date_visit' => '2026-12-06 09:00:00',
+            ],
+        ]);
+
+        Livewire::test(FinancialWorksheet::class)
+            ->set('filter.from', '1405/09/15')
+            ->set('filter.to', '1405/09/15')
+            ->set('filter.doctor_id', '2')
+            ->call('create')
+            ->assertSet('pickingAppointment', true)
+            ->assertSee('انتخاب نوبت روز')
+            ->assertSee('علی رضایی')
+            ->call('continueWithoutAppointment')
+            ->assertSet('pickingAppointment', false)
+            ->assertSet('step', 1)
+            ->assertSee('ثبت کاربرگ با شماره همراه')
+            ->set('mobileInput', '۰۹۱۲۱۲۳۴۵۶۷')
+            ->call('findPatient')
+            ->assertSet('step', 2)
+            ->assertSet('patientId', 4);
     }
 }

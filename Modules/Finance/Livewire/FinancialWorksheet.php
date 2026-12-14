@@ -5,13 +5,16 @@ namespace Modules\Finance\Livewire;
 use App\Rules\NationalCodeRule;
 use Carbon\Carbon;
 use Hekmatinasser\Verta\Verta;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Livewire\WithPagination;
+use Modules\AppointmentUser\app\Models\AppointmentUser;
 use Modules\AppointmentUser\Livewire\Admin\AddAppointment\Modal\SpecificDayAppointmentRegistrationModal;
 use Modules\Finance\app\Models\FinanceWorksheetEntry;
 use Modules\Finance\Enum\FinancePaymentMethod;
@@ -33,6 +36,8 @@ class FinancialWorksheet extends Component
 
     public bool $showForm = false;
 
+    public bool $pickingAppointment = false;
+
     #[Locked]
     public int $step = 1;
 
@@ -45,6 +50,8 @@ class FinancialWorksheet extends Component
     public string $mobileInput = '';
 
     public string $patientSearch = '';
+
+    public string $appointmentSearch = '';
 
     public bool $showExport = false;
 
@@ -163,6 +170,7 @@ class FinancialWorksheet extends Component
             'service_type' => 'TMS', 'patient_name' => '', 'amount' => '',
             'extra_amount' => '', 'phone' => '', 'payment_method' => 'pos', 'description' => '',
         ];
+        $this->pickingAppointment = $this->dayAppointments()->isNotEmpty();
         $this->showForm = true;
         $this->dispatch('worksheet-modal-show');
     }
@@ -188,7 +196,7 @@ class FinancialWorksheet extends Component
 
     public function cancel(): void
     {
-        $this->reset('showForm', 'editingId', 'form', 'step', 'patientId', 'resolvedMobile', 'mobileInput', 'patientSearch', 'profile');
+        $this->reset('showForm', 'pickingAppointment', 'editingId', 'form', 'step', 'patientId', 'resolvedMobile', 'mobileInput', 'patientSearch', 'appointmentSearch', 'profile');
         $this->resetValidation();
     }
 
@@ -196,6 +204,65 @@ class FinancialWorksheet extends Component
     {
         $this->authorizeFinance('finance');
         $this->authorizeFinance($this->editingId ? 'finance.edit' : 'finance.create');
+    }
+
+    /** Active appointments for the worksheet visit day (optionally filtered by doctor). */
+    public function dayAppointments(): Collection
+    {
+        $date = $this->toGregorian($this->form['visit_date'] ?? $this->filter['from'] ?? '');
+        if (! $date || ! Schema::hasTable('appointment_users') || ! Schema::hasColumn('appointment_users', 'date_visit')) {
+            return collect();
+        }
+
+        $doctorId = filled($this->form['doctor_id'] ?? null)
+            ? (int) $this->form['doctor_id']
+            : (filled($this->filter['doctor_id'] ?? null) ? (int) $this->filter['doctor_id'] : null);
+
+        $term = trim($this->latinDigits($this->appointmentSearch));
+
+        return AppointmentUser::query()
+            ->with(['user.metas', 'doctor.metas', 'service'])
+            ->whereDate('date_visit', $date)
+            ->activeAppointmentStatus()
+            ->whereNotNull('user_id')
+            ->when($doctorId, fn ($query) => $query->where('doctor_id', $doctorId))
+            ->when($term !== '', fn ($query) => $query->searchPatient($term))
+            ->orderBy('date_visit')
+            ->orderBy('start_time')
+            ->limit(100)
+            ->get();
+    }
+
+    public function selectAppointment(int $id): void
+    {
+        $this->authorizeForm();
+        $this->resetValidation();
+        $date = $this->toGregorian($this->form['visit_date'] ?? '');
+        abort_unless($date, 422);
+
+        $appointment = AppointmentUser::query()
+            ->with(['user'])
+            ->whereDate('date_visit', $date)
+            ->activeAppointmentStatus()
+            ->whereNotNull('user_id')
+            ->findOrFail($id);
+
+        if ($appointment->doctor_id) {
+            $this->form['doctor_id'] = (string) $appointment->doctor_id;
+        }
+
+        $this->pickingAppointment = false;
+        $this->appointmentSearch = '';
+        $this->usePatient($appointment->user);
+    }
+
+    public function continueWithoutAppointment(): void
+    {
+        $this->authorizeForm();
+        $this->pickingAppointment = false;
+        $this->appointmentSearch = '';
+        $this->reset('step', 'patientId', 'resolvedMobile', 'mobileInput', 'patientSearch', 'profile');
+        $this->resetValidation();
     }
 
     private function usePatient(User $patient): void
@@ -207,6 +274,7 @@ class FinancialWorksheet extends Component
         $this->form['phone'] = $patient->mobile;
         $this->profile = [];
         $this->patientSearch = '';
+        $this->pickingAppointment = false;
         $this->step = 2;
     }
 
@@ -220,6 +288,7 @@ class FinancialWorksheet extends Component
     public function findPatient(): void
     {
         $this->authorizeForm();
+        $this->pickingAppointment = false;
         $this->mobileInput = SpecificDayAppointmentRegistrationModal::normalizeMobileNumber($this->mobileInput);
         $this->validate(['mobileInput' => ['required', 'digits:11']], [], ['mobileInput' => 'شماره همراه']);
         $this->resetValidation();
@@ -237,8 +306,21 @@ class FinancialWorksheet extends Component
     public function previousStep(): void
     {
         $this->authorizeForm();
+        $savedDoctor = $this->form['doctor_id'] ?? '';
         $this->reset('step', 'patientId', 'resolvedMobile', 'profile', 'patientSearch');
         $this->resetValidation();
+        $this->mobileInput = '';
+        if (! $this->editingId) {
+            $this->appointmentSearch = '';
+            $this->form['doctor_id'] = $this->filter['doctor_id'] ?? '';
+            if ($this->dayAppointments()->isNotEmpty()) {
+                $this->pickingAppointment = true;
+
+                return;
+            }
+        }
+        $this->form['doctor_id'] = $savedDoctor;
+        $this->pickingAppointment = false;
     }
 
     public function patientResults()
@@ -446,6 +528,7 @@ class FinancialWorksheet extends Component
             'canEdit' => $this->can('finance.edit'),
             'canDelete' => $this->can('finance.delete'),
             'patientResults' => $this->patientResults(),
+            'dayAppointments' => $this->showForm && $this->pickingAppointment ? $this->dayAppointments() : collect(),
             'serviceTypes' => self::SERVICE_TYPES,
         ]);
     }
